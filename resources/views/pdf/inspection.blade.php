@@ -1,0 +1,85 @@
+@php($c = \App\Packs\PackLoader::normaliseColors((array) setting('branding.colors', []))['light'])
+@php($head = $c['header'] ?? '#3A1838')
+<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}">
+<head>
+<meta charset="utf-8">
+<style>
+    @page { margin: 12mm 12mm 16mm; }
+    body { font-family: 'DejaVu Sans', sans-serif; font-size: 8.5pt; color: #1d1520; }
+    .top { width: 100%; border-collapse: collapse; margin-bottom: 3mm; }
+    .top td { vertical-align: top; }
+    h1 { font-size: 13pt; margin: 0 0 1mm; }
+    .muted { color: #6d6370; }
+    table.grid { width: 100%; border-collapse: collapse; }
+    table.grid td, table.grid th { border: 0.25mm solid #444; padding: 1.6mm 2mm; vertical-align: top; }
+    table.grid th { background: #f1eef0; font-size: 8pt; }
+    .k { font-weight: bold; }
+    .c { text-align: center; }
+    .box { border: 0.25mm solid #444; padding: 2mm; min-height: 14mm; white-space: pre-line; }
+    .mark { font-weight: bold; font-size: 10pt; }
+    .no { background: #fde2df; }
+    h2 { font-size: 9pt; margin: 4mm 0 1mm; color: {{ $head }}; }
+    .note { font-size: 7.5pt; line-height: 1.35; margin-top: 3mm; white-space: pre-line; }
+    tr { page-break-inside: avoid; }
+    .footer { position: fixed; bottom: -11mm; left: 0; right: 0; font-size: 6.5pt; color: #6d6370; }
+    .photos img { height: 32mm; margin: 0 2mm 2mm 0; border: 0.2mm solid #999; }
+</style>
+</head>
+<body>
+<div class="footer">{{ setting('company.legal_name', setting('company.name')) }} · {{ $submission->reference }} · #{{ $submission->revision }} · {{ __('ui.submission.generated', ['date' => local_dt(now()), 'name' => auth()->user()->name]) }}</div>
+
+<table class="top"><tr>
+    <td>@if ($logo)<img src="{{ $logo }}" style="height: 11mm; float: left; margin-right: 4mm;">@endif<h1>{{ $def->recordTitle() }}</h1><span class="muted">{{ setting('company.legal_name', setting('company.name')) }}</span></td>
+    <td style="text-align: right;"><strong style="font-size: 12pt;">{{ $submission->reference }}</strong><br>
+        <span class="muted">{{ __('ui.submission.statuses.'.$submission->status) }}@if ($submission->has_deviation) · {{ upper(__('ui.submission.deviation')) }}@endif</span></td>
+</tr></table>
+
+@foreach ($def->steps() as $step)
+    @php($fields = collect($step['fields']))
+    {{-- Short answers laid out as the paper form's header grid, three to a row. --}}
+    @php($short = $fields->filter(fn ($f) => in_array($f['type'], ['text', 'number', 'date', 'datetime', 'choice', 'multi', 'user'], true) && $def->applies($f, $answers)))
+    @if ($short->isNotEmpty())
+        <table class="grid" style="margin-bottom: 3mm">
+            @foreach ($short->chunk(3) as $row)
+                <tr>@foreach ($row as $f)<td style="width: {{ 100 / 3 }}%"><span class="k">{{ loc($f['label']) }}:</span> {{ $def->display($f, $answers[$f['key']] ?? null) }}</td>@endforeach
+                    @for ($i = $row->count(); $i < 3; $i++)<td></td>@endfor</tr>
+            @endforeach
+        </table>
+    @endif
+
+    @foreach ($fields as $f)
+        @php($k = $f['key'])
+        @continue(! $def->applies($f, $answers))
+        @if ($f['type'] === 'checklist')
+            <table class="grid" style="margin-bottom: 3mm">
+                <thead><tr><th style="width: 9mm">A/A</th><th>{{ loc($f['label']) }}</th>@foreach (['yes', 'no', 'na'] as $v)<th style="width: 15mm">{{ __('forms.check.'.$v) }}</th>@endforeach</tr></thead>
+                <tbody>
+                @foreach ($f['items'] as $n => $item)
+                    @php($v = $answers[$k][$item['key']] ?? null)
+                    <tr class="{{ $v === 'no' ? 'no' : '' }}"><td class="c">{{ $n + 1 }}</td><td>{{ loc($item['label']) }}</td>
+                        @foreach (['yes', 'no', 'na'] as $opt)<td class="c mark">{{ $v === $opt ? 'X' : '' }}</td>@endforeach</tr>
+                @endforeach
+                </tbody>
+            </table>
+        @elseif ($f['type'] === 'textarea')
+            <table class="grid" style="margin-bottom: 3mm"><tr><td class="k">{{ loc($f['label']) }}</td></tr><tr><td class="box" style="border: 0; padding: 2mm; border-top: 0.25mm solid #444; min-height: 12mm; white-space: pre-line;">{{ $def->display($f, $answers[$k] ?? null) }}</td></tr></table>
+        @elseif ($f['type'] === 'photos')
+            @php($list = $photos[$k] ?? collect())
+            @if ($list->isNotEmpty())
+                <h2>{{ loc($f['label']) }}</h2>
+                <div class="photos">@foreach ($list as $a)@if (\Illuminate\Support\Facades\Storage::disk('local')->exists($a->path))<img src="data:{{ $a->mime }};base64,{{ base64_encode(\Illuminate\Support\Facades\Storage::disk('local')->get($a->path)) }}">@endif @endforeach</div>
+            @endif
+        @elseif ($f['type'] === 'signature')
+            <table class="grid" style="margin-top: 3mm"><tr><td class="k" style="width: 40mm">{{ loc($f['label']) }}</td>
+                <td style="height: 18mm">@if (isset($signatures[$k]))<img src="{{ $signatures[$k]['uri'] }}" style="height: 15mm">@endif</td></tr></table>
+        @elseif ($f['type'] === 'note')
+            <div class="note">{{ loc($f['hint']) ?: loc($f['label']) }}</div>
+        @endif
+    @endforeach
+@endforeach
+
+@if ($def->recordFooter())<div class="note">{{ $def->recordFooter() }}</div>@endif
+<p class="muted" style="font-size: 7pt; margin-top: 4mm">{{ __('ui.submission.submitter') }}: {{ $submission->submitter?->name }} · {{ __('ui.submission.submitted_at') }}: {{ local_dt($submission->submitted_at) }}@if ($submission->isLocked()) · {{ __('ui.submission.locked_banner', ['date' => local_dt($submission->locked_at), 'name' => $submission->lockedBy?->name ?? '—']) }}@endif</p>
+</body>
+</html>

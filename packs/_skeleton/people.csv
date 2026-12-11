@@ -1,0 +1,4 @@
+name,email,role,departments,job_title,password
+Jane Doe,jane.doe@example.com,admin,warehouse*,IT Administrator,
+John Smith,john.smith@example.com,reviewer,warehouse,Quality Manager,
+Mary Jones,mary.jones@example.com,submitter,warehouse,Warehouse Operator,

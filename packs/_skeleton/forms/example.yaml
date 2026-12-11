@@ -1,0 +1,31 @@
+# A minimal inspection form. Copy it, rename it, add your own fields.
+# Every text can be a plain string or { el: "…", en: "…" }.
+# Field types: text, textarea, number, date, datetime, choice, multi, checklist,
+#              photos, signature, user, note.   See docs/PACK_GUIDE.md.
+key: example                       # short id, lowercase
+name: { el: "Παράδειγμα ελέγχου", en: "Example inspection" }
+description: { el: "Ένα μικρό παράδειγμα φόρμας.", en: "A small example form." }
+numbering: "EX-{YYYY}-{####}"      # reference numbers, one counter per year
+title_field: place                 # field used as the record title
+date_field: when                   # field used as the inspection date in lists
+steps:
+  - name: { el: "Στοιχεία", en: "Details" }
+    fields:
+      - { key: when, type: datetime, label: { el: "Ημερομηνία / ώρα", en: "Date / time" }, required: true }
+      - { key: place, type: text, label: { el: "Τοποθεσία", en: "Place" }, required: true }
+  - name: { el: "Έλεγχος", en: "Checks" }
+    fields:
+      - key: checks
+        type: checklist             # each item is answered Yes / No / N/A
+        label: { el: "Έλεγχοι", en: "Checks" }
+        items:
+          - { key: c01, label: { el: "Ο χώρος είναι καθαρός", en: "The area is clean" } }
+          - { key: c02, label: { el: "Δεν υπάρχουν ζημιές", en: "There is no damage" } }
+      - key: deviations
+        type: textarea
+        label: { el: "Αποκλίσεις", en: "Deviations" }
+        required_when_flagged: checks   # required whenever a check is answered "No"
+  - name: { el: "Υπογραφή", en: "Sign-off" }
+    fields:
+      - { key: inspector, type: user, label: { el: "Υπεύθυνος ελέγχου", en: "Inspector" } }
+      - { key: signature, type: signature, label: { el: "Υπογραφή", en: "Signature" }, required: true }

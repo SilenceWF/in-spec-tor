@@ -1,0 +1,367 @@
+import { toast } from './http';
+
+const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+/** Shrink a phone photo before it is sent: long side 1600px, JPEG. Falls back to the original file. */
+async function shrink(file, maxSide = 1600, quality = 0.82) {
+    if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+    try {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        const w = Math.round(bitmap.width * scale);
+        const h = Math.round(bitmap.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (!blob || blob.size >= file.size) return file;
+        return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch (e) {
+        return file;
+    }
+}
+
+/**
+ * The inspection form: one step per screen, a checklist of big tap targets, photos taken with the
+ * camera, a signature pad, and a draft kept on the server (and in this browser) so nothing is lost
+ * on a weak connection. The server checks everything again on submit.
+ */
+export default (cfg) => ({
+    step: 0,
+    data: {},
+    missing: [],
+    photos: {},
+    sig: {},
+    busy: false,
+    submitting: false,
+    dirty: false,
+    saveState: '', // '', 'saving', 'saved', 'offline'
+    savedAt: '',
+    draftUrl: cfg.draftUrl,
+    createUrl: cfg.createUrl,
+    photoUrl: cfg.photoUrl,
+    submitUrl: cfg.submitUrl,
+    storeUrl: cfg.storeUrl,
+    restored: false,
+    timer: null,
+    localKey: `inspection:${cfg.key}:${cfg.reference || 'new'}`,
+
+    init() {
+        const start = { ...cfg.answers };
+        let local = null;
+        if (!cfg.reference && !cfg.preview) {
+            try {
+                local = JSON.parse(localStorage.getItem(this.localKey) || 'null');
+            } catch (e) {
+                local = null;
+            }
+        }
+        for (const f of cfg.fields) {
+            let v = (local && local.data && local.data[f.key] !== undefined ? local.data : start)[f.key];
+            if (f.type === 'checklist') {
+                v = { ...(v && typeof v === 'object' ? v : {}) };
+            } else if (f.type === 'multi') {
+                v = Array.isArray(v) ? v : [];
+            } else if (f.type === 'photos') {
+                this.photos[f.key] = [...(cfg.photos[f.key] || [])];
+                continue;
+            } else if (f.type === 'signature') {
+                this.sig[f.key] = { saved: cfg.signatures[f.key] || null, data: '', drawing: false, redo: false };
+                continue;
+            } else {
+                v = v ?? '';
+                // A new inspection starts at the current local date and time.
+                if (f.type === 'datetime' && v === '' && !cfg.reference) {
+                    const d = new Date();
+                    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+                    v = d.toISOString().slice(0, 16);
+                }
+            }
+            this.data[f.key] = v;
+        }
+        this.restored = !!local && !!local.data;
+        // The signature of the signed-in person's last submission is never reused: it is drawn each time.
+        this.$watch('data', () => this.changed(), { deep: true });
+        this.$watch('step', () => this.$nextTick(() => this.fitPads()));
+        window.addEventListener('beforeunload', (e) => {
+            if (this.dirty && !this.submitting && !cfg.preview) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+        window.addEventListener('resize', () => this.fitPads());
+        this.$nextTick(() => this.fitPads());
+        this.dirty = false;
+    },
+
+    // ── answers and conditions ──────────────────────────────────────────────
+    field(k) {
+        return cfg.fields.find((f) => f.key === k);
+    },
+    applies(k) {
+        const w = this.field(k)?.when;
+        if (!w) return true;
+        const raw = this.data[w.field];
+        const values = (Array.isArray(raw) ? raw : raw === '' || raw == null ? [] : [raw]).map(String);
+        if (w.in) return values.some((v) => w.in.includes(v));
+        return values.length > 0 && !values.some((v) => (w.not || []).includes(v));
+    },
+    answered(k) {
+        return Object.values(this.data[k] || {}).filter(Boolean).length;
+    },
+    count(k, value) {
+        return Object.values(this.data[k] || {}).filter((v) => v === value).length;
+    },
+    flagged(k) {
+        return this.count(k, 'no') > 0;
+    },
+    isRequired(f) {
+        return f.required || (f.flagged && this.flagged(f.flagged));
+    },
+    empty(f) {
+        const v = this.data[f.key];
+        if (f.type === 'checklist') return this.answered(f.key) < f.items;
+        if (f.type === 'photos') return (this.photos[f.key] || []).filter((p) => p.id).length === 0;
+        if (f.type === 'signature') return !(this.sig[f.key].data || (this.sig[f.key].saved && !this.sig[f.key].redo));
+        return Array.isArray(v) ? v.length === 0 : String(v ?? '').trim() === '';
+    },
+    missingIn(i) {
+        return cfg.fields
+            .filter((f) => f.step === i && f.type !== 'note' && f.type !== 'user' && this.applies(f.key) && (f.type === 'checklist' || this.isRequired(f)) && this.empty(f))
+            .map((f) => f.key);
+    },
+    done(i) {
+        return this.missingIn(i).length === 0;
+    },
+
+    // ── navigation ──────────────────────────────────────────────────────────
+    go(i) {
+        this.step = Math.max(0, Math.min(cfg.steps - 1, i));
+        this.missing = [];
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    next() {
+        this.missing = this.missingIn(this.step);
+        if (this.missing.length) return this.warn();
+        this.go(this.step + 1);
+    },
+    submit(e) {
+        if (cfg.preview) return e.preventDefault();
+        // "Save draft" skips the checks; everything else is checked here and again on the server.
+        if (e.submitter?.value === 'draft') {
+            this.submitting = true;
+            this.forget();
+            return;
+        }
+        for (let i = 0; i < cfg.steps; i++) {
+            const m = this.missingIn(i);
+            if (m.length) {
+                e.preventDefault();
+                this.step = i;
+                this.missing = m;
+                this.warn();
+                return;
+            }
+        }
+        this.submitting = true;
+        this.forget();
+    },
+    warn() {
+        const labels = this.missing.map((k) => this.field(k).label).join(' · ');
+        toast(`${cfg.messages.missing}: ${labels}`);
+        this.$nextTick(() => document.getElementById('f-' + this.missing[0])?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    },
+
+    // ── draft: browser backup + server autosave ─────────────────────────────
+    changed() {
+        this.dirty = true;
+        if (cfg.preview) return;
+        try {
+            if (!cfg.reference) localStorage.setItem(this.localKey, JSON.stringify({ data: this.data, at: Date.now() }));
+        } catch (e) {
+            /* private mode */
+        }
+        if (cfg.autosave) {
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => this.save(), 1500);
+        }
+    },
+    forget() {
+        try {
+            localStorage.removeItem(this.localKey);
+        } catch (e) {
+            /* ignore */
+        }
+    },
+    discardRestored() {
+        this.forget();
+        window.location.reload();
+    },
+    payload() {
+        const photos = {};
+        for (const [k, list] of Object.entries(this.photos)) photos[k] = list.filter((p) => p.id).map((p) => p.id);
+        return { data: this.data, photos };
+    },
+    /** Save the draft on the server. Creates it the first time, then updates it. */
+    async save() {
+        if (cfg.preview || !cfg.autosave || this.busy) return null;
+        this.busy = true;
+        this.saveState = 'saving';
+        try {
+            const res = await fetch(this.draftUrl || this.createUrl, {
+                method: this.draftUrl ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify(this.payload()),
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            const out = await res.json();
+            if (!this.draftUrl) {
+                // From now on the form belongs to this draft: final submit updates it instead of creating another.
+                this.draftUrl = out.update_url;
+                this.photoUrl = out.photo_url;
+                this.submitUrl = out.submit_url;
+                this.localKey = `inspection:${cfg.key}:${out.reference}`;
+                history.replaceState(null, '', out.edit_url);
+            }
+            this.saveState = 'saved';
+            this.savedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            this.dirty = false;
+            return out;
+        } catch (e) {
+            this.saveState = 'offline';
+            return null;
+        } finally {
+            this.busy = false;
+        }
+    },
+
+    // ── photos ──────────────────────────────────────────────────────────────
+    async addPhotos(key, fileList) {
+        if (cfg.preview) return;
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        // A photo needs a submission to belong to: make sure the draft exists first.
+        if (!this.photoUrl) {
+            clearTimeout(this.timer);
+            const wait = async () => {
+                for (let i = 0; i < 20 && this.busy; i++) await new Promise((r) => setTimeout(r, 150));
+            };
+            await wait();
+            if (!this.photoUrl && !(await this.save())) return toast(cfg.messages.photoNeedsDraft);
+        }
+        for (const original of files) {
+            const entry = { id: null, name: original.name, url: URL.createObjectURL(original), state: 'uploading' };
+            this.photos[key].push(entry);
+            const item = this.photos[key][this.photos[key].length - 1];
+            try {
+                const file = await shrink(original);
+                const body = new FormData();
+                body.append('field', key);
+                body.append('photo', file, file.name);
+                const res = await fetch(this.photoUrl, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+                    body,
+                });
+                if (!res.ok) {
+                    let msg = '';
+                    try {
+                        msg = Object.values((await res.json()).errors || {}).flat()[0] || '';
+                    } catch (e) {
+                        /* not JSON */
+                    }
+                    throw new Error(msg || String(res.status));
+                }
+                const out = await res.json();
+                item.id = out.id;
+                item.state = 'done';
+                this.dirty = true;
+                this.changed();
+            } catch (e) {
+                this.photos[key].splice(this.photos[key].indexOf(item), 1);
+                toast(`${cfg.messages.photoFailed}${e.message && !/^\d+$/.test(e.message) ? ': ' + e.message : ''}`);
+            }
+        }
+    },
+    /** A photo that has not finished uploading can be dropped; saved photos stay (only an admin removes those). */
+    dropPending(key, item) {
+        if (item.id) return;
+        this.photos[key].splice(this.photos[key].indexOf(item), 1);
+    },
+
+    // ── signature pad ───────────────────────────────────────────────────────
+    pad(key) {
+        return this.$refs['pad-' + key];
+    },
+    fitPads() {
+        for (const f of cfg.fields.filter((x) => x.type === 'signature')) {
+            const c = this.pad(f.key);
+            if (!c || !c.offsetWidth) continue;
+            const dpr = window.devicePixelRatio || 1;
+            const w = Math.round(c.offsetWidth * dpr);
+            const h = Math.round(c.offsetHeight * dpr);
+            if (c.width === w && c.height === h) continue;
+            const keep = this.sig[f.key].data;
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, w, h);
+            if (keep) {
+                const img = new Image();
+                img.onload = () => ctx.drawImage(img, 0, 0, w, h);
+                img.src = keep;
+            }
+        }
+    },
+    startStroke(key, e) {
+        if (cfg.preview) return;
+        const c = this.pad(key);
+        c.setPointerCapture(e.pointerId);
+        const s = this.sig[key];
+        s.drawing = true;
+        const ctx = c.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        ctx.lineWidth = 2.4 * dpr;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#111';
+        const p = this.point(c, e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 0.01, p.y + 0.01);
+        ctx.stroke();
+    },
+    moveStroke(key, e) {
+        const s = this.sig[key];
+        if (!s.drawing) return;
+        const c = this.pad(key);
+        const ctx = c.getContext('2d');
+        const p = this.point(c, e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+    },
+    endStroke(key) {
+        const s = this.sig[key];
+        if (!s.drawing) return;
+        s.drawing = false;
+        s.data = this.pad(key).toDataURL('image/png');
+        this.dirty = true;
+    },
+    point(c, e) {
+        const r = c.getBoundingClientRect();
+        return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
+    },
+    clearPad(key) {
+        const c = this.pad(key);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        this.sig[key].data = '';
+    },
+    redo(key) {
+        this.sig[key].redo = true;
+        this.$nextTick(() => this.fitPads());
+    },
+});

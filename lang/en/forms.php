@@ -1,0 +1,42 @@
+<?php
+
+return [
+    'check' => [
+        'yes' => 'Yes',
+        'no' => 'No',
+        'na' => 'N/A',
+    ],
+    'errors' => [
+        'required' => ':field is required.',
+        'invalid' => ':field is not valid.',
+        'signature' => ':field: please sign in the box.',
+        'checklist' => ':field: :missing item(s) still unanswered.',
+    ],
+    'schema' => [
+        'key' => '\'key\' is required: lowercase letters, digits, \'-\' or \'_\' (max 40).',
+        'name' => '\'name\' is required.',
+        'numbering' => '\'numbering\' must contain {###} and only capitals, digits, \'-\', {YYYY}, e.g. INS-{YYYY}-{####}.',
+        'duplicate_field' => 'field \':field\' appears twice.',
+        'empty_step' => 'step :n: needs at least one field.',
+        'no_steps' => '\'steps\' needs at least one step with fields.',
+        'when_earlier' => 'field \':field\': \'when\' refers to \':source\', which is not an earlier field.',
+        'when_choice' => 'field \':field\': \'when\' refers to \':source\', which is not a choice field.',
+        'when_values' => 'field \':field\': \'when\' needs \'in\' or \'not\'.',
+        'flagged_checklist' => 'field \':field\': \'required_when_flagged\' must name a checklist field (\':source\' is not one, or comes later).',
+        'flagged_type' => 'field \':field\': \'required_when_flagged\' only works on text areas.',
+        'title_field' => '\'title_field\' must be the key of a field (it becomes the inspection title).',
+        'site_field' => '\'site_field\' must be the key of a choice field.',
+        'date_field' => '\'date_field\' must be the key of a date or date/time field.',
+        'single_type' => 'only one :type field is allowed per form.',
+        'color' => '\'color\' must be a 6-digit hex colour.',
+        'field_key' => ':at: \'key\' is required (lowercase letters, digits, _).',
+        'field_type' => 'field \':field\': unknown type \':type\' (:types).',
+        'field_label' => 'field \':field\': \'label\' is required.',
+        'option_empty' => 'field \':field\': every option needs a value and a label.',
+        'option_duplicate' => 'field \':field\': option \':value\' appears twice.',
+        'options' => 'field \':field\': a :type field needs \'options\'.',
+        'item' => 'field \':field\': checklist item :n needs a key and a label.',
+        'item_duplicate' => 'field \':field\': checklist item \':key\' appears twice.',
+        'items' => 'field \':field\': a checklist needs at least one item.',
+    ],
+];

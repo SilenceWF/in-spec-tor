@@ -1,0 +1,5 @@
+name,email,role,departments,job_title,password
+Δάφνη Αστερίου,admin@helios-foods.example,admin,it*,IT Manager,password
+Ελένη Καραγιάννη,reviewer@helios-foods.example,reviewer,quality*,Quality Manager,password
+Κώστας Αλεξίου,submitter@helios-foods.example,submitter,logistics*,Logistics Coordinator,password
+Γιώργος Μαυρίδης,operator@helios-foods.example,submitter,warehouse,Warehouse Operator,password

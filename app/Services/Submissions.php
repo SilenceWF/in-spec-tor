@@ -1,0 +1,375 @@
+<?php
+
+namespace App\Services;
+
+use App\Forms\Definition;
+use App\Models\Attachment;
+use App\Models\Form;
+use App\Models\Submission;
+use App\Models\SubmissionRevision;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The life of a submission: draft → submitted (editable) → locked by an admin. Every state after
+ * the first submit is kept as a revision, and every action is in the audit log.
+ * Nothing here deletes a submission: an admin can only delete it softly.
+ */
+class Submissions
+{
+    /** A drawn signature: a PNG data URL no bigger than this many bytes. */
+    public const SIGNATURE_MAX_BYTES = 600_000;
+
+    /**
+     * Save a form's answers: as a draft (nothing is required, unusable values are dropped) or for
+     * real (everything is checked and problems are reported). Creates the submission when
+     * $submission is null. Photos are uploaded one by one with attachPhoto(); a drawn signature
+     * arrives in $input['__signatures'][field].
+     *
+     * @throws ValidationException
+     */
+    public function save(?Submission $submission, ?Form $form, array $input, User $actor, bool $final): Submission
+    {
+        $form ??= $submission->form;
+        $def = $submission ? $submission->definition() : $form->definition();
+        $existing = (array) ($submission?->answers ?? []);
+        $inspector = $submission?->submitter ?? $actor;
+
+        [$answers, $signatures, $errors] = $this->clean($def, $input, $existing, $final, $inspector, $submission);
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $isNew = $submission === null;
+        $wasStatus = $submission?->status;
+
+        $submission = DB::transaction(function () use ($submission, $form, $def, $answers, $signatures, $actor, $final) {
+            if (! $submission) {
+                $submission = Submission::create([
+                    'reference' => $form->nextNumber(),
+                    'form_id' => $form->id,
+                    'form_version_id' => $form->current_version_id,
+                    'submitter_id' => $actor->id,
+                    'answers' => [],
+                    'status' => Submission::DRAFT,
+                ]);
+            }
+
+            foreach ($signatures as $key => $png) {
+                $answers[$key] = $this->storeSignature($submission, $key, $png, $actor)->id;
+            }
+
+            $previous = (array) $submission->answers;
+            $status = $final && $submission->isDraft() ? Submission::SUBMITTED : $submission->status;
+            $submission->fill($this->derived($def, $answers, $submission->submitter ?? $actor) + [
+                'answers' => $answers,
+                'status' => $status,
+                'submitted_at' => $submission->submitted_at ?? ($status === Submission::SUBMITTED ? now() : null),
+            ])->save();
+
+            // Drafts are work in progress; from the first real submit every save is a revision.
+            if ($submission->status !== Submission::DRAFT) {
+                $this->revise($submission, $actor, $previous);
+            }
+
+            return $submission->refresh();
+        });
+
+        $action = match (true) {
+            $isNew && ! $final => 'submission.draft_created',
+            $isNew && $final, $wasStatus === Submission::DRAFT && $final => 'submission.submitted',
+            $wasStatus === Submission::DRAFT => 'submission.draft_saved',
+            default => 'submission.updated',
+        };
+        if ($action !== 'submission.draft_saved') {
+            Audit::log($action, $submission, ['reference' => $submission->reference, 'revision' => $submission->revision, 'deviation' => $submission->has_deviation], $actor);
+        }
+
+        return $submission;
+    }
+
+    /**
+     * Check the answers on the server: required fields, conditions, types, options and the
+     * checklist. Returns [answers, new signatures by field key (PNG bytes), errors by "data.key"].
+     */
+    public function clean(Definition $def, array $input, array $existing, bool $final, User $inspector, ?Submission $submission = null): array
+    {
+        $data = [];
+        $errors = [];
+        $signatures = [];
+        // Photos already uploaded to this submission, by field. They can be added, never taken out.
+        $ownPhotos = $submission
+            ? $submission->attachments()->where('kind', Attachment::PHOTO)->get(['id', 'field_key'])->groupBy('field_key')->map(fn ($g) => $g->pluck('id')->all())->all()
+            : [];
+        $ownSignatures = $submission ? $submission->attachments()->where('kind', Attachment::SIGNATURE)->pluck('id')->all() : [];
+
+        foreach ($def->fields() as $key => $f) {
+            if ($f['type'] === 'note' || ! $def->applies($f, $data)) {
+                continue;
+            }
+            $label = loc($f['label']);
+            $required = $def->isRequired($f, $data);
+            $fail = function (string $why) use (&$errors, $final, $key, $label): void {
+                if ($final) {
+                    $errors["data.$key"] = __('forms.errors.'.$why, ['field' => $label]);
+                }
+            };
+
+            switch ($f['type']) {
+                case 'user':
+                    $data[$key] = (string) ($existing[$key] ?? $inspector->name);
+
+                    break;
+
+                case 'checklist':
+                    $in = (array) ($input[$key] ?? []);
+                    $values = [];
+                    foreach ($f['items'] as $item) {
+                        $v = $in[$item['key']] ?? null;
+                        if (is_string($v) && in_array($v, Definition::CHECK_VALUES, true)) {
+                            $values[$item['key']] = $v;
+                        }
+                    }
+                    if ($final && count($values) < count($f['items'])) {
+                        $errors["data.$key"] = __('forms.errors.checklist', ['field' => $label, 'missing' => count($f['items']) - count($values)]);
+                    }
+                    if ($values) {
+                        $data[$key] = $values;
+                    }
+
+                    break;
+
+                case 'photos':
+                    $mine = $ownPhotos[$key] ?? [];
+                    $posted = array_map('intval', (array) (($input['__photos'] ?? [])[$key] ?? []));
+                    $kept = array_values(array_unique(array_merge(
+                        array_values(array_intersect(array_map('intval', (array) ($existing[$key] ?? [])), $mine)),
+                        array_values(array_intersect($posted, $mine)),
+                    )));
+                    if ($kept) {
+                        $data[$key] = $kept;
+                    }
+                    if ($required && ! $kept) {
+                        $fail('required');
+                    }
+
+                    break;
+
+                case 'signature':
+                    $raw = $input['__signatures'][$key] ?? null;
+                    if (is_string($raw) && $raw !== '') {
+                        $png = $this->decodeSignature($raw);
+                        if ($png === null) {
+                            $fail('signature');
+                        } else {
+                            $signatures[$key] = $png;
+                        }
+                    } elseif (isset($existing[$key]) && in_array((int) $existing[$key], $ownSignatures, true)) {
+                        $data[$key] = (int) $existing[$key];
+                    } elseif ($required) {
+                        $fail('required');
+                    }
+
+                    break;
+
+                default:
+                    $value = $input[$key] ?? null;
+                    if (is_string($value)) {
+                        $value = trim($value);
+                    }
+                    if ($f['type'] === 'multi') {
+                        $value = array_values(array_filter(array_map('strval', (array) ($value ?? [])), fn ($v) => $v !== ''));
+                    }
+                    if ($value === null || $value === '' || $value === []) {
+                        if ($required) {
+                            $fail('required');
+                        }
+
+                        break;
+                    }
+                    $allowed = array_column($f['options'], 'value');
+                    $ok = match ($f['type']) {
+                        'number' => is_numeric(str_replace(',', '.', (string) $value)),
+                        'date' => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) !== false,
+                        'datetime' => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/', $value) && strtotime($value) !== false,
+                        'choice' => in_array((string) $value, $allowed, true),
+                        'multi' => ! array_diff($value, $allowed),
+                        default => is_string($value) && mb_strlen($value) <= ($f['type'] === 'textarea' ? 10000 : 255),
+                    };
+                    if (! $ok) {
+                        $fail('invalid');
+
+                        break;
+                    }
+                    $data[$key] = match ($f['type']) {
+                        'number' => str_replace(',', '.', (string) $value),
+                        'datetime' => str_replace(' ', 'T', (string) $value),
+                        default => $value,
+                    };
+            }
+        }
+
+        return [$data, $signatures, $errors];
+    }
+
+    /** Columns derived from the answers: title, site, date, deviation flag and the search text. */
+    public function derived(Definition $def, array $answers, User $submitter): array
+    {
+        $title = $def->display($def->field($def->titleField()) ?? ['type' => 'text', 'options' => []], $answers[$def->titleField()] ?? null);
+        $site = $def->siteField() ? ($answers[$def->siteField()] ?? null) : null;
+        // A site chosen from a list is stored by its name in the company's default language, so lists and filters agree.
+        if (is_string($site) && ($siteDef = $def->field($def->siteField())) && ! empty($siteDef['options'])) {
+            foreach ($siteDef['options'] as $option) {
+                if ($option['value'] === $site) {
+                    $site = loc($option['label'], setting('default_locale', 'el'));
+                }
+            }
+        }
+
+        $inspectedAt = null;
+        if ($dateKey = $def->dateField()) {
+            $raw = $answers[$dateKey] ?? null;
+            if ($raw) {
+                $inspectedAt = Carbon::parse($raw, setting('timezone', 'Europe/Athens'))->utc();
+            }
+        }
+
+        $parts = [$submitter->name];
+        foreach ($def->fields() as $key => $f) {
+            if (in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user'], true)) {
+                $parts[] = $def->display($f, $answers[$key] ?? null);
+            }
+        }
+
+        return [
+            'title' => Str::limit($title, 155, '…') ?: null,
+            'site' => is_string($site) ? Str::limit($site, 250, '') : null,
+            'inspected_at' => $inspectedAt,
+            'has_deviation' => $def->hasDeviation($answers),
+            'search_text' => self::fold(implode(' ', array_filter($parts))),
+        ];
+    }
+
+    /** Lower case without accents (Greek is transliterated), the same on both sides of a search. */
+    public static function fold(string $text): string
+    {
+        return Str::lower(Str::ascii($text));
+    }
+
+    /** Admin: close a submission. Submitters can no longer edit it. */
+    public function lock(Submission $submission, User $actor): void
+    {
+        if ($submission->isLocked() || $submission->isDraft()) {
+            return;
+        }
+        DB::transaction(function () use ($submission, $actor) {
+            $submission->forceFill(['status' => Submission::LOCKED, 'locked_at' => now(), 'locked_by_id' => $actor->id])->save();
+            $this->revise($submission, $actor, (array) $submission->answers);
+        });
+        Audit::log('submission.locked', $submission, ['reference' => $submission->reference], $actor);
+    }
+
+    public function unlock(Submission $submission, User $actor): void
+    {
+        if (! $submission->isLocked()) {
+            return;
+        }
+        DB::transaction(function () use ($submission, $actor) {
+            $submission->forceFill(['status' => Submission::SUBMITTED, 'locked_at' => null, 'locked_by_id' => null])->save();
+            $this->revise($submission, $actor, (array) $submission->answers);
+        });
+        Audit::log('submission.unlocked', $submission, ['reference' => $submission->reference], $actor);
+    }
+
+    /** Admin: delete softly. The record, its revisions and files stay and can be restored. */
+    public function delete(Submission $submission, User $actor): void
+    {
+        $submission->forceFill(['deleted_by_id' => $actor->id])->save();
+        $submission->delete();
+        Audit::log('submission.deleted', $submission, ['reference' => $submission->reference], $actor);
+    }
+
+    public function restore(Submission $submission, User $actor): void
+    {
+        $submission->restore();
+        $submission->forceFill(['deleted_by_id' => null])->save();
+        Audit::log('submission.restored', $submission, ['reference' => $submission->reference], $actor);
+    }
+
+    /** Admin: remove one photo. It disappears from the form; the revisions still show what was there. */
+    public function removeAttachment(Attachment $attachment, User $actor): void
+    {
+        $submission = $attachment->submission;
+        Audit::log('attachment.removed', $submission, ['reference' => $submission->reference, 'name' => $attachment->name, 'field' => $attachment->field_key], $actor);
+        $answers = (array) $submission->answers;
+        if (isset($answers[$attachment->field_key]) && is_array($answers[$attachment->field_key])) {
+            $answers[$attachment->field_key] = array_values(array_diff($answers[$attachment->field_key], [$attachment->id]));
+            $submission->forceFill(['answers' => $answers])->save();
+        }
+        $attachment->delete();
+    }
+
+    private function revise(Submission $submission, User $actor, array $previous): SubmissionRevision
+    {
+        $number = (int) $submission->revisions()->max('number') + 1;
+        $changed = collect(array_unique(array_merge(array_keys($previous), array_keys((array) $submission->answers))))
+            ->filter(fn ($k) => json_encode($previous[$k] ?? null) !== json_encode($submission->answers[$k] ?? null))
+            ->values()->all();
+        $revision = SubmissionRevision::create([
+            'submission_id' => $submission->id,
+            'number' => $number,
+            'answers' => $submission->answers,
+            'changed' => $changed,
+            'status' => $submission->status,
+            'actor_id' => $actor->id,
+            'created_at' => now(),
+        ]);
+        $submission->forceFill(['revision' => $number])->saveQuietly();
+
+        return $revision;
+    }
+
+    /** Store one uploaded photo for a photos field. It joins the answers on the next save. */
+    public function attachPhoto(Submission $submission, string $key, UploadedFile $file, User $actor): Attachment
+    {
+        $photo = $submission->attachments()->create([
+            'field_key' => $key, 'kind' => Attachment::PHOTO, 'user_id' => $actor->id,
+            'path' => $file->store('submissions/'.$submission->id, 'local'),
+            'name' => Str::limit($file->getClientOriginalName(), 250, ''),
+            'mime' => $file->getMimeType(), 'size' => $file->getSize(),
+        ]);
+        Audit::log('attachment.added', $submission, ['reference' => $submission->reference, 'field' => $key, 'name' => $photo->name], $actor);
+
+        return $photo;
+    }
+
+    private function storeSignature(Submission $submission, string $key, string $png, User $actor): Attachment
+    {
+        $path = 'submissions/'.$submission->id.'/signature-'.Str::random(12).'.png';
+        Storage::disk('local')->put($path, $png);
+
+        return $submission->attachments()->create([
+            'field_key' => $key, 'kind' => Attachment::SIGNATURE, 'user_id' => $actor->id,
+            'path' => $path, 'name' => 'signature.png', 'mime' => 'image/png', 'size' => strlen($png),
+        ]);
+    }
+
+    /** A drawn signature arrives as a PNG data URL. Returns the PNG bytes, or null if it is not a plain PNG. */
+    private function decodeSignature(string $dataUrl): ?string
+    {
+        if (! str_starts_with($dataUrl, 'data:image/png;base64,') || strlen($dataUrl) > self::SIGNATURE_MAX_BYTES * 1.4) {
+            return null;
+        }
+        $bytes = base64_decode(substr($dataUrl, 22), true);
+        if ($bytes === false || strlen($bytes) > self::SIGNATURE_MAX_BYTES || ! str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+            return null;
+        }
+
+        return $bytes;
+    }
+}

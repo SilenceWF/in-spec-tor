@@ -1,0 +1,70 @@
+# Vehicle / container loading inspection (dry foods). Greek first, English second.
+key: loading-inspection
+name: { el: "Έλεγχος φόρτωσης οχήματος / container", en: "Vehicle / container loading inspection" }
+description:
+  el: "Έλεγχος οχήματος ή container πριν και κατά τη φόρτωση."
+  en: "Check of the vehicle or container before and during loading."
+numbering: "INS-{YYYY}-{####}"
+color: "#0F766E"
+title_field: vehicle
+site_field: site
+date_field: inspected_at
+record:
+  title: { el: "Έλεγχος φόρτωσης οχήματος / container", en: "Vehicle / container loading inspection" }
+  footer:
+    el: |
+      Σε περίπτωση απόκλισης: διακοπή της επηρεαζόμενης εργασίας, διαχωρισμός / παρακράτηση των προϊόντων, ενημέρωση του Υπευθύνου Αποθήκης και του QA/QC. Συνέχεια μόνο μετά από τεκμηριωμένη απόφαση. Το έντυπο παραλαβής δεν αποτελεί έγκριση ποιότητας (quality release).
+      ΝΑΙ = συμμόρφωση · ΟΧΙ = απόκλιση · Δ/Ε = δεν ισχύει. Ξηρά τρόφιμα: μεταφορά σε θερμοκρασία περιβάλλοντος, χωρίς υποχρεωτική μέτρηση θερμοκρασίας εκτός αν υπάρχει ειδική απαίτηση.
+    en: |
+      On deviation: stop the affected work, segregate / hold the products, inform the Warehouse Manager and QA/QC. Continue only after a documented decision. The receipt form is not a quality release.
+      Yes = compliant · No = deviation · N/A = not applicable. Dry foods: ambient transport, no mandatory temperature measurement unless there is a special requirement.
+steps:
+  - name: { el: "Στοιχεία", en: "Details" }
+    fields:
+      - { key: inspected_at, type: datetime, label: { el: "Ημερομηνία / Ώρα", en: "Date / time" }, required: true }
+      - { key: customer, type: text, label: { el: "Πελάτης", en: "Customer" }, required: true }
+      - { key: document, type: text, label: { el: "Παραστατικό", en: "Document" }, required: true }
+      - key: site
+        type: choice
+        label: { el: "Εγκατάσταση", en: "Site" }
+        required: true
+        options:
+          - { value: logistics, label: { el: "Logistics", en: "Logistics" } }
+          - { value: warehouse, label: { el: "Αποθήκη", en: "Warehouse" } }
+      - { key: carrier, type: text, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
+      - { key: vehicle, type: text, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
+  - name: { el: "Έλεγχοι", en: "Checks" }
+    fields:
+      - key: checks
+        type: checklist
+        label: { el: "Έλεγχοι φόρτωσης", en: "Loading checks" }
+        items:
+          - { key: c01, label: { el: "Το όχημα / container είναι καθαρό, στεγανό και χωρίς ξένες οσμές", en: "Vehicle / container is clean, airtight and free of foreign odours" } }
+          - { key: c02, label: { el: "Δάπεδο, οροφή, τοιχώματα και πόρτες είναι άθικτα, με προστασία από καιρικές συνθήκες και υπερβολική θερμότητα", en: "Floor, roof, walls and doors are intact, protecting from weather and excessive heat" } }
+          - { key: c03, label: { el: "Δεν υπάρχουν έντομα, παράσιτα ή ίχνη προσβολής", en: "No insects, pests or signs of infestation" } }
+          - { key: c04, label: { el: "Δεν υπάρχουν υπολείμματα προηγούμενου φορτίου", en: "No residues of a previous load" } }
+          - { key: c05, label: { el: "Σωστό προϊόν, ποσότητα και παρτίδες σύμφωνα με την παραγγελία", en: "Right product, quantity and batches as per the order" } }
+          - { key: c06, label: { el: "Όλες οι παρτίδες έχουν αποδεσμευτεί στο ERP/WMS, χωρίς περιορισμό κίνησης", en: "All batches released in ERP/WMS, with no movement restriction" } }
+          - { key: c07, label: { el: "Σήμανση και συσκευασία σωστές, άθικτες και καθαρές", en: "Marking and packaging correct, intact and clean" } }
+          - { key: c08, label: { el: "Παλέτες κατάλληλες, σταθερές, χωρίς ορατή φθορά", en: "Pallets suitable, stable, with no visible damage" } }
+          - { key: c09, label: { el: "Σωστή στοίβαξη, ασφάλιση και προστασία από ζημιά / σύνθλιψη", en: "Correct stacking, securing and protection from damage / crushing" } }
+          - { key: c10, label: { el: "Το τελικό φορτίο ταιριάζει με τα παραστατικά και την καταγραφή παρτίδων / ποσοτήτων", en: "Final load matches the documents and the batch / quantity record" } }
+          - { key: c11, label: { el: "Όχημα / container σφραγισμένο και καταγραφή αριθμού σφραγίδας όπου απαιτείται", en: "Vehicle / container sealed and seal number recorded where required" } }
+  - name: { el: "Αποκλίσεις", en: "Deviations" }
+    fields:
+      - key: deviations
+        type: textarea
+        label: { el: "Αποκλίσεις / επηρεαζόμενες παρτίδες και ποσότητες / ενέργειες", en: "Deviations / affected batches and quantities / actions" }
+        required_when_flagged: checks
+      - key: photos
+        type: photos
+        label: { el: "Φωτογραφίες", en: "Photos" }
+  - name: { el: "Υπογραφή", en: "Sign-off" }
+    fields:
+      - { key: inspector, type: user, label: { el: "Υπεύθυνος Ελέγχου", en: "Inspector" } }
+      - { key: signature, type: signature, label: { el: "Υπογραφή", en: "Signature" }, required: true }
+      - key: notes
+        type: note
+        label:
+          el: "Σε περίπτωση απόκλισης διακόπτεται η εργασία και ενημερώνονται ο Υπεύθυνος Αποθήκης και το QA/QC."
+          en: "On a deviation, work stops and the Warehouse Manager and QA/QC are informed."
