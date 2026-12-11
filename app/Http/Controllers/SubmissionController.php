@@ -57,8 +57,13 @@ class SubmissionController extends Controller
     {
         $this->authorize('view', $submission);
         $this->logView($request, $submission);
+        // The record a reviewer opens is the record they saw: lock it for good (an admin can unlock it).
+        $user = $request->user();
+        if ($user->hasRole('reviewer') && ! $user->isAdmin() && $user->id !== $submission->submitter_id) {
+            $this->submissions->lockForReview($submission, $user);
+        }
 
-        return view('submissions.show', $this->detail($submission, (array) $submission->answers, null));
+        return view('submissions.show', $this->detail($submission->refresh(), (array) $submission->answers, null));
     }
 
     /** A past state of the submission, read-only. */
@@ -81,6 +86,10 @@ class SubmissionController extends Controller
 
     public function update(Request $request, Submission $submission)
     {
+        // An inspector's form that was open when a reviewer locked the record: explain instead of a bare 403.
+        if ($submission->isLocked() && ! $request->user()->isAdmin() && $submission->submitter_id === $request->user()->id) {
+            return redirect()->route('submissions.show', $submission)->withErrors(['locked' => __('ui.submission.locked_reviewed')]);
+        }
         $this->authorize('update', $submission);
         // A draft can be saved again as a draft; anything already submitted is saved for real.
         $wasDraft = $submission->isDraft();

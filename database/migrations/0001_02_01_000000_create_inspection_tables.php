@@ -64,6 +64,7 @@ return new class extends Migration
             $table->timestamp('submitted_at')->nullable();
             $table->timestamp('locked_at')->nullable();
             $table->foreignId('locked_by_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('lock_reason', 10)->nullable(); // review: a reviewer opened it · admin: locked by hand
             // Lower-cased, accent-free text of the answers, for search.
             $table->text('search_text')->nullable();
             // Only an admin can delete, and only softly: the record and its revisions stay.

@@ -32,7 +32,7 @@
         </div>
     @elseif ($submission->isLocked() && ! $revision)
         <div class="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-soft p-3.5 text-sm">
-            {!! icon_svg('lock', 'size-5 shrink-0') !!}<span>{{ __('ui.submission.locked_banner', ['date' => local_dt($submission->locked_at), 'name' => $submission->lockedBy?->name ?? '—']) }}</span>
+            {!! icon_svg('lock', 'size-5 shrink-0') !!}<span>{{ __($submission->lock_reason === 'review' ? 'ui.submission.locked_by_review' : 'ui.submission.locked_banner', ['date' => local_dt($submission->locked_at), 'name' => $submission->lockedBy?->name ?? '—']) }}</span>
         </div>
     @elseif ($submission->isDraft() && ! $revision)
         <div class="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-soft p-3.5 text-sm">{!! icon_svg('pencil-line', 'size-5 shrink-0') !!}<span>{{ __('ui.submission.draft_banner') }}</span></div>

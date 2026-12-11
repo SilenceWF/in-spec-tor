@@ -49,6 +49,13 @@ class Submissions
         $wasStatus = $submission?->status;
 
         $submission = DB::transaction(function () use ($submission, $form, $def, $answers, $signatures, $actor, $final) {
+            if ($submission) {
+                // Re-read inside the transaction: a reviewer may have opened (and so locked) it a moment ago.
+                $submission->refresh();
+                if ($submission->isLocked() && ! $actor->isAdmin()) {
+                    throw ValidationException::withMessages(['locked' => __('ui.submission.locked_reviewed')]);
+                }
+            }
             if (! $submission) {
                 $submission = Submission::create([
                     'reference' => $form->nextNumber(),
@@ -261,17 +268,29 @@ class Submissions
         return Str::lower(Str::ascii($text));
     }
 
-    /** Admin: close a submission. Submitters can no longer edit it. */
-    public function lock(Submission $submission, User $actor): void
+    /** Close a submission: its inspector can no longer edit it. $reason is "admin" (by hand) or "review". */
+    public function lock(Submission $submission, User $actor, string $reason = Submission::LOCK_ADMIN): void
     {
         if ($submission->isLocked() || $submission->isDraft()) {
             return;
         }
-        DB::transaction(function () use ($submission, $actor) {
-            $submission->forceFill(['status' => Submission::LOCKED, 'locked_at' => now(), 'locked_by_id' => $actor->id])->save();
+        DB::transaction(function () use ($submission, $actor, $reason) {
+            $submission->forceFill(['status' => Submission::LOCKED, 'locked_at' => now(), 'locked_by_id' => $actor->id, 'lock_reason' => $reason])->save();
             $this->revise($submission, $actor, (array) $submission->answers);
         });
-        Audit::log('submission.locked', $submission, ['reference' => $submission->reference], $actor);
+        Audit::log('submission.locked', $submission, ['reference' => $submission->reference, 'reason' => $reason], $actor);
+    }
+
+    /**
+     * A reviewer opened the inspection: from now on it is the record they saw, so it is locked.
+     * A server action, not a permission: reviewers still cannot edit, delete or lock anything by hand.
+     */
+    public function lockForReview(Submission $submission, User $reviewer): void
+    {
+        if ($submission->trashed() || ! $submission->isSubmitted()) {
+            return;
+        }
+        $this->lock($submission, $reviewer, Submission::LOCK_REVIEW);
     }
 
     public function unlock(Submission $submission, User $actor): void
@@ -280,7 +299,7 @@ class Submissions
             return;
         }
         DB::transaction(function () use ($submission, $actor) {
-            $submission->forceFill(['status' => Submission::SUBMITTED, 'locked_at' => null, 'locked_by_id' => null])->save();
+            $submission->forceFill(['status' => Submission::SUBMITTED, 'locked_at' => null, 'locked_by_id' => null, 'lock_reason' => null])->save();
             $this->revise($submission, $actor, (array) $submission->answers);
         });
         Audit::log('submission.unlocked', $submission, ['reference' => $submission->reference], $actor);

@@ -17,8 +17,8 @@ return [
         'created' => ':name was added.',
         'not_yourself' => 'You cannot remove your own admin role or deactivate yourself.',
         'role_hints' => [
-            'submitter' => 'fills in inspections and edits their own until an administrator locks them. Never deletes.',
-            'reviewer' => 'sees and exports every submitted inspection. Strictly read-only.',
+            'submitter' => 'fills in inspections and edits their own until a reviewer opens them or an administrator locks them. Never deletes.',
+            'reviewer' => 'sees and exports every submitted inspection. Strictly read-only; opening an inspection locks it against further edits.',
             'admin' => 'full control: users, forms, settings, locking, deleting and the audit log.',
         ],
         'departments_hint' => 'Tick "Lead" for whoever coordinates the department.',

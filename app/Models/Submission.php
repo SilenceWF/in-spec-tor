@@ -23,6 +23,11 @@ class Submission extends Model
 
     public const LOCKED = 'locked';
 
+    /** Why a submission is locked: a reviewer opened it, or an administrator did it by hand. */
+    public const LOCK_REVIEW = 'review';
+
+    public const LOCK_ADMIN = 'admin';
+
     public const STATUSES = [self::DRAFT, self::SUBMITTED, self::LOCKED];
 
     protected $guarded = ['id'];
@@ -82,6 +87,11 @@ class Submission extends Model
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;
+    }
+
+    public function isSubmitted(): bool
+    {
+        return $this->status === self::SUBMITTED;
     }
 
     public function isLocked(): bool

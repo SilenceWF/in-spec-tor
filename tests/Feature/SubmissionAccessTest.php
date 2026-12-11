@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Submission;
+use App\Services\Submissions;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /** Who may do what: submitters create and edit their own, reviewers only read, admins control everything. */
@@ -103,6 +105,78 @@ class SubmissionAccessTest extends TestCase
         }
     }
 
+    public function test_a_reviewer_opening_an_inspection_locks_it(): void
+    {
+        $s = $this->submitted('submitter');
+        $me = $this->person('submitter');
+        $reviewer = $this->person('reviewer');
+        $this->actingAs($me)->get("/inspections/{$s->reference}/edit")->assertOk();
+        $this->actingAs($me)->get("/inspections/{$s->reference}")->assertOk(); // the inspector looking does not lock
+        $this->assertFalse($s->fresh()->isLocked());
+
+        $this->actingAs($reviewer)->get("/inspections/{$s->reference}")->assertOk()->assertSee(__('ui.submission.locked_by_review', ['date' => local_dt(now()), 'name' => $reviewer->name]));
+        $s->refresh();
+        $this->assertTrue($s->isLocked());
+        $this->assertSame('review', $s->lock_reason);
+        $this->assertSame($reviewer->id, $s->locked_by_id);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'submission.locked', 'actor_user_id' => $reviewer->id]);
+
+        $this->actingAs($me)->get("/inspections/{$s->reference}/edit")->assertForbidden();
+        $this->actingAs($me)->put("/inspections/{$s->reference}", $this->payload(['carrier' => 'Late fix']))
+            ->assertRedirect("/inspections/{$s->reference}")->assertSessionHasErrors('locked');
+        $this->assertSame('Trans-Hellas', $s->fresh()->answers['carrier']);
+    }
+
+    public function test_only_opening_the_detail_page_locks(): void
+    {
+        $reviewer = $this->person('reviewer');
+        $a = $this->submitted('submitter');
+        $this->actingAs($reviewer)->get('/inspections')->assertOk();
+        $this->actingAs($reviewer)->get('/inspections/export.xlsx')->assertOk();
+        $this->actingAs($reviewer)->get("/inspections/{$a->reference}/pdf")->assertOk();
+        $this->actingAs($reviewer)->get("/inspections/{$a->reference}/revisions/1")->assertOk();
+        $this->assertFalse($a->fresh()->isLocked());
+
+        $b = $this->submitted('operator');
+        $this->actingAs($this->person('admin'))->get("/inspections/{$b->reference}")->assertOk();
+        $this->assertFalse($b->fresh()->isLocked());
+    }
+
+    public function test_after_an_admin_unlocks_the_next_review_locks_again(): void
+    {
+        $s = $this->submitted('submitter');
+        $reviewer = $this->person('reviewer');
+        $this->actingAs($reviewer)->get("/inspections/{$s->reference}");
+        $this->assertTrue($s->fresh()->isLocked());
+
+        $this->actingAs($this->person('admin'))->post("/inspections/{$s->reference}/unlock");
+        $this->assertFalse($s->fresh()->isLocked());
+        $this->assertNull($s->fresh()->lock_reason);
+        $this->actingAs($this->person('submitter'))->get("/inspections/{$s->reference}/edit")->assertOk();
+
+        $this->actingAs($reviewer)->get("/inspections/{$s->reference}");
+        $this->assertTrue($s->fresh()->isLocked());
+    }
+
+    public function test_a_stale_save_cannot_overwrite_a_locked_inspection(): void
+    {
+        $s = $this->submitted('submitter');
+        $service = app(Submissions::class);
+        $stale = Submission::find($s->id); // loaded while still editable
+        $service->lockForReview($s->fresh(), $this->person('reviewer'));
+
+        $this->expectException(ValidationException::class);
+        $service->save($stale, null, $this->answers(['carrier' => 'Sneaky']) + ['__signatures' => []], $this->person('submitter'), true);
+    }
+
+    public function test_drafts_are_never_locked_by_review(): void
+    {
+        $this->actingAs($this->person('operator'))->post('/inspections/new/loading-inspection/draft', ['data' => ['customer' => 'x']]);
+        $draft = Submission::latest('id')->first();
+        app(Submissions::class)->lockForReview($draft, $this->person('reviewer'));
+        $this->assertTrue($draft->fresh()->isDraft());
+    }
+
     public function test_admin_locks_unlocks_deletes_and_restores(): void
     {
         $s = $this->submitted('submitter');
@@ -112,7 +186,7 @@ class SubmissionAccessTest extends TestCase
         $this->actingAs($admin)->post("/inspections/{$s->reference}/lock")->assertRedirect();
         $this->assertTrue($s->fresh()->isLocked());
         $this->actingAs($me)->get("/inspections/{$s->reference}/edit")->assertForbidden();
-        $this->actingAs($me)->put("/inspections/{$s->reference}", $this->payload())->assertForbidden();
+        $this->actingAs($me)->put("/inspections/{$s->reference}", $this->payload())->assertRedirect()->assertSessionHasErrors('locked');
 
         $this->actingAs($admin)->post("/inspections/{$s->reference}/unlock")->assertRedirect();
         $this->actingAs($me)->get("/inspections/{$s->reference}/edit")->assertOk();

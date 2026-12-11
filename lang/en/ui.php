@@ -109,6 +109,8 @@ return [
         'lock' => 'Lock',
         'unlock' => 'Unlock',
         'locked_banner' => 'Locked on :date by :name. It can no longer be edited.',
+        'locked_by_review' => 'Locked on :date, when :name opened it. It can no longer be edited.',
+        'locked_reviewed' => 'This inspection was already opened by a reviewer and is locked, so it can no longer be edited. Ask an administrator if it must be corrected.',
         'locked_ok' => 'Locked.',
         'unlocked_ok' => 'Unlocked.',
         'missing' => 'Please complete the required fields.',

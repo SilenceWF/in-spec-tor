@@ -8,8 +8,9 @@ use App\Models\User;
 /**
  * Who may do what with a submission. Server-side, whatever the screen shows.
  *
- * - Submitter: creates, sees and edits their own while it is not locked. Never deletes.
- * - Reviewer: sees everything, changes nothing.
+ * - Submitter: creates, sees and edits their own until it is locked (by an admin, or automatically when a
+ *   reviewer opens it: see Submissions::lockForReview). Never deletes.
+ * - Reviewer: sees everything, changes nothing (the automatic lock is a server action, not a permission).
  * - Admin: everything.
  */
 class SubmissionPolicy

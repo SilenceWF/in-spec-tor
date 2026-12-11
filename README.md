@@ -13,14 +13,16 @@ Greek: [README.el.md](README.el.md) · Licence: [Apache-2.0](LICENSE)
 | --- | :---: | :---: | :---: |
 | Fill in a new inspection (with photos and signature) | ✓ | ✗ | ✓ |
 | See inspections | their own | all submitted | all (and deleted) |
-| Edit an inspection | their own, until an administrator locks it | ✗ | ✓ |
+| Edit an inspection | their own, until a reviewer opens it or an administrator locks it | ✗ | ✓ |
 | Delete | ✗ | ✗ | ✓ (soft delete, restorable) |
 | Lock / unlock | ✗ | ✗ | ✓ |
 | Excel (list) and PDF (record) | PDF of their own | ✓ | ✓ |
 | Users, forms, departments, settings, Entra sync, audit log | ✗ | ✗ | ✓ |
 
-- **Reviewers are strictly read-only.** The server refuses every write for them; the only trace they
-  leave is a *viewed* entry in the audit log.
+- **Reviewers are strictly read-only.** The server refuses every write for them. Opening an
+  inspection **locks it automatically** (the inspector can no longer edit what the reviewer saw; an
+  administrator can unlock it, and the next reviewer visit locks it again). Both the view and the
+  lock are in the audit log.
 - **Every edit is kept.** Each save after the first submit is stored as a numbered revision that
   cannot be changed or deleted (enforced by database triggers), and every action is in a
   hash-chained audit log (`php artisan audit:verify`).
