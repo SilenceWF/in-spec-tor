@@ -110,6 +110,11 @@
                         <label class="flex items-center gap-2 font-semibold" x-show="field.type === 'text'"><input type="checkbox" x-model="field.large" class="size-4 accent-[var(--brand)]">{{ __('builder.large') }}</label>
                         <label class="flex items-center gap-2 font-semibold" x-show="['text','choice','checklist','number','multi'].includes(field.type)"><input type="checkbox" x-model="field.carry" class="size-4 accent-[var(--brand)]">{{ __('builder.carry') }}</label>
                     </div>
+                    <div x-show="field.type === 'text'" class="rounded-xl bg-soft p-3">
+                        <label class="label" for="b-suggest">{{ __('builder.suggest') }}<span class="hint">{{ __('builder.suggest_hint') }}</span></label>
+                        <input id="b-suggest" x-model="field.suggest" @input="field.suggest = field.suggest.toLowerCase().replace(/[^a-z0-9_]/g, '')" class="field font-mono" maxlength="31" placeholder="carriers" spellcheck="false" autocapitalize="none">
+                        <label class="mt-2 flex items-center gap-2 font-semibold" x-show="field.suggest"><input type="checkbox" x-model="field.suggest_new" class="size-4 accent-[var(--brand)]">{{ __('builder.suggest_new') }}</label>
+                    </div>
                     <p class="hint -mt-2" x-show="field.type === 'checklist'">{{ __('builder.confirm_all_hint') }}</p>
                     <p class="hint -mt-2" x-show="field.carry">{{ __('builder.carry_hint') }}</p>
 

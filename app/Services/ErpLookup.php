@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Forms\Definition;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -18,8 +19,11 @@ use Throwable;
  */
 class ErpLookup
 {
-    /** A document number as typed on the form: letters, digits and a few separators. */
-    public const NUMBER = '/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,39}$/';
+    /** A document number as typed on the form: letters (Greek too), digits and a few separators, e.g. ΤΔΑ-Ν25-56217. */
+    public const NUMBER = '/^[\p{L}\p{N}][\p{L}\p{N}._\/ -]{0,39}$/u';
+
+    /** How long a dropdown list read from the ERP is reused. */
+    public const LIST_TTL = 900;
 
     /** Words that can never appear in the lookup query (defence in depth: the account is read-only anyway). */
     private const FORBIDDEN = 'insert|update|delete|drop|alter|create|truncate|merge|exec|execute|grant|revoke|call|into|xp_\w+|sp_\w+';
@@ -89,11 +93,79 @@ class ErpLookup
             throw new RuntimeException('ERP mapping has no "map" entries.');
         }
 
-        return ['query' => $query, 'map' => $map];
+        $lists = [];
+        foreach ((array) ($yaml['lists'] ?? []) as $name => $sql) {
+            $sql = trim((string) $sql);
+            if (! preg_match('/^[a-z][a-z0-9_]{0,30}$/', (string) $name)) {
+                throw new RuntimeException('ERP list name "'.$name.'" is not valid (lowercase letters, digits, _).');
+            }
+            if ($problem = $this->queryProblem($sql, false)) {
+                throw new RuntimeException('ERP list "'.$name.'" is not allowed: '.$problem);
+            }
+            $lists[(string) $name] = $sql;
+        }
+
+        return ['query' => $query, 'map' => $map, 'lists' => $lists];
+    }
+
+    /** Is there an ERP list with this name? */
+    public function hasList(string $name): bool
+    {
+        if (! $this->enabled()) {
+            return false;
+        }
+        try {
+            return isset($this->mapping()['lists'][$name]);
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
+    /**
+     * The values of a named dropdown list (first column of its query), de-duplicated and sorted.
+     * Kept in the cache for a while; an ERP failure gives an empty list and is not cached.
+     *
+     * @return string[]
+     */
+    public function list(string $name): array
+    {
+        if (! $this->hasList($name)) {
+            return [];
+        }
+        $key = 'erp:list:'.$name;
+        if (is_array($cached = Cache::get($key))) {
+            return $cached;
+        }
+        try {
+            $rows = $this->select($this->mapping()['lists'][$name]);
+        } catch (RuntimeException) {
+            return [];
+        }
+        $values = [];
+        foreach ($rows as $row) {
+            $v = $this->clean((string) (array_values($row)[0] ?? ''));
+            if ($v !== '') {
+                $values[self::normalise($v)] = $v;
+            }
+        }
+        $values = array_values($values);
+        sort($values, SORT_LOCALE_STRING);
+        Cache::put($key, $values, self::LIST_TTL);
+
+        return $values;
+    }
+
+    /** One spelling for "the same value": no case, accents, spaces or dashes; Greek capitals that look Latin become Latin (plates). */
+    public static function normalise(string $value): string
+    {
+        $v = mb_strtoupper(preg_replace('/[\s.\-_\/]+/u', '', $value) ?? '');
+        $v = strtr($v, ['Ά' => 'Α', 'Έ' => 'Ε', 'Ή' => 'Η', 'Ί' => 'Ι', 'Ό' => 'Ο', 'Ύ' => 'Υ', 'Ώ' => 'Ω']);
+
+        return strtr($v, ['Α' => 'A', 'Β' => 'B', 'Ε' => 'E', 'Ζ' => 'Z', 'Η' => 'H', 'Ι' => 'I', 'Κ' => 'K', 'Μ' => 'M', 'Ν' => 'N', 'Ο' => 'O', 'Ρ' => 'P', 'Τ' => 'T', 'Υ' => 'Y', 'Χ' => 'X']);
     }
 
     /** Why a query may not be used, or null. */
-    public function queryProblem(string $query): ?string
+    public function queryProblem(string $query, bool $needsDocument = true): ?string
     {
         $q = rtrim(trim($query), ';');
         if (! preg_match('/^(select|with)\b/i', $q)) {
@@ -102,7 +174,7 @@ class ErpLookup
         if (str_contains($q, ';')) {
             return 'only one statement is allowed.';
         }
-        if (! preg_match('/:document\b/', $q)) {
+        if ($needsDocument && ! preg_match('/:document\b/', $q)) {
             return 'it must filter on :document.';
         }
         if (preg_match('/--|\/\*/', $q)) {

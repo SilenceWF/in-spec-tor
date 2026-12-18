@@ -55,6 +55,15 @@ Put the credentials in `.env` yourself; never paste them into chat, tickets or t
    php artisan erp:test 94532      # one real lookup (use a real document number)
    ```
 
+## Dropdown lists (carriers, vehicles…)
+
+A text field marked `suggest: carriers` shows a dropdown while you type: the values of the `carriers` list from
+`erp.yaml` (a SELECT whose first column is the value), cached for 15 minutes, plus values people added.
+Free text is always possible. With `suggest_new: true` (the vehicle field) the dropdown also offers
+**Add «text» to the list**, which shares the new value with everyone; an admin can remove typos under
+**Admin → Dropdown lists**. The inspection keeps the plain text. `php artisan erp:test` shows how many
+values each list returned.
+
 ## How it behaves
 
 * Typing a number (at least three characters) looks it up after a short pause. Fields the person has
@@ -63,5 +72,5 @@ Put the credentials in `.env` yourself; never paste them into chat, tickets or t
 * A site (or any choice) from the ERP is matched to the form's options; no match → left empty.
 * Every lookup is written to the audit log (`erp.lookup` / `erp.lookup_failed`) with the document
   number and the field names, never the values. The record keeps which fields came from the ERP.
-* Limits: 40 lookups per person per minute; numbers may contain letters, digits and `. _ / -` only.
+* Limits: 40 lookups per person per minute; numbers may contain letters (Greek too), digits, spaces and `. _ / -`, e.g. `ΤΔΑ-Ν25-56217`.
 * Errors are never shown with details to the person; the database error is in `storage/logs/laravel.log`.

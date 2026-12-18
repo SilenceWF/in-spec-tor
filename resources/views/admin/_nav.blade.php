@@ -4,6 +4,7 @@
         ['admin.users.index', 'users-round', 'users', ['admin.users.*', 'admin.import*', 'admin.entra.*']],
         ['admin.departments.index', 'network', 'departments', ['admin.departments.*']],
         ['admin.forms.index', 'clipboard-list', 'forms', ['admin.forms.*']],
+        ['admin.suggestions.index', 'list-plus', 'suggestions', ['admin.suggestions.*']],
         ['admin.audit', 'scroll-text', 'audit', ['admin.audit']],
         ['admin.settings', 'settings', 'settings', ['admin.settings']],
     ];

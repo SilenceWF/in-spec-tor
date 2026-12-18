@@ -11,7 +11,7 @@
         foreach ($step['fields'] as $f) {
             $js[] = [
                 'key' => $f['key'], 'type' => $f['type'], 'required' => $f['required'], 'when' => $f['when'], 'flagged' => $f['required_when_flagged'],
-                'items' => count($f['items']), 'itemKeys' => array_column($f['items'], 'key'), 'confirmAll' => $f['confirm_all'] ?? false,
+                'items' => count($f['items']), 'itemKeys' => array_column($f['items'], 'key'), 'confirmAll' => $f['confirm_all'] ?? false, 'suggest' => $f['suggest'] ?? null, 'suggestNew' => $f['suggest_new'] ?? false,
                 'step' => $i, 'label' => loc($f['label']),
             ];
         }
@@ -27,9 +27,10 @@
         'submitUrl' => $submission ? route('submissions.update', $submission) : ($preview ? '#' : route('submissions.store', $form)),
         'storeUrl' => $submission ? null : ($preview ? '#' : route('submissions.store', $form)),
         'methods' => (array) ($answers['_meta']['methods'] ?? []), 'erpFilled' => (array) ($answers['_meta']['erp'] ?? []),
+        'lookupUrl' => $preview ? null : url('/lookups'),
         'documentKey' => $def->documentField(), 'erpUrl' => $preview ? null : ($erpUrl ?? null), 'erpForm' => $form->key,
         'profileSignature' => $preview ? null : ($profileSignature ?? null),
-        'messages' => ['resetAll' => __('ui.submission.all_reset'), 'erpFound' => __('ui.erp.found'), 'erpNone' => __('ui.erp.none'), 'erpError' => __('ui.erp.error'), 'erpSearching' => __('ui.erp.searching'), 'missing' => __('ui.submission.missing'), 'photoFailed' => __('ui.submission.photo_failed'), 'photoNeedsDraft' => __('ui.submission.photo_needs_draft')],
+        'messages' => ['addValue' => __('ui.lookup.add'), 'addFailed' => __('ui.lookup.add_failed'), 'noMatches' => __('ui.lookup.none'), 'resetAll' => __('ui.submission.all_reset'), 'erpFound' => __('ui.erp.found'), 'erpNone' => __('ui.erp.none'), 'erpError' => __('ui.erp.error'), 'erpSearching' => __('ui.erp.searching'), 'missing' => __('ui.submission.missing'), 'photoFailed' => __('ui.submission.photo_failed'), 'photoNeedsDraft' => __('ui.submission.photo_needs_draft')],
     ];
 @endphp
 <div x-data="inspectionForm(@js($config))" class="mt-4">
@@ -227,7 +228,24 @@
                             <label class="label" for="i-{{ $k }}">{{ loc($f['label']) }}
                                 @if ($f['required'])<span class="text-brand">*</span>@elseif ($f['required_when_flagged'])<span class="text-bad" x-show="isRequired(field('{{ $k }}'))" x-cloak>*</span>@endif
                                 @if ($f['hint'])<span class="hint">{{ loc($f['hint']) }}</span>@endif</label>
-                            @if ($f['type'] === 'textarea')
+                            @if ($f['suggest'] && ! $preview)
+                                {{-- Text with a dropdown of known values: pick one, or type a new one (and add it for everyone). --}}
+                                <div class="relative" @click.outside="comboClose('{{ $k }}')" @keydown.escape="comboClose('{{ $k }}')">
+                                    <input id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" :disabled="!applies('{{ $k }}')" class="field pe-11" type="text" role="combobox" autocomplete="off" enterkeyhint="next" maxlength="255" :aria-expanded="combo['{{ $k }}'].open"
+                                        @focus="comboOpen('{{ $k }}')" @input="comboOpen('{{ $k }}', false, true)">
+                                    <button type="button" class="absolute end-1 top-1 inline-flex size-10 items-center justify-center rounded-lg text-muted" tabindex="-1" aria-label="{{ __('ui.lookup.show') }}" @click="combo['{{ $k }}'].open ? comboClose('{{ $k }}') : comboOpen('{{ $k }}', true)">{!! icon_svg('chevrons-up-down', 'size-5') !!}</button>
+                                    <ul x-show="combo['{{ $k }}'].open" x-cloak class="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-line bg-surface p-1 shadow-xl" role="listbox">
+                                        <template x-for="v in comboShown('{{ $k }}')" :key="v">
+                                            <li><button type="button" class="flex min-h-11 w-full items-center rounded-lg px-3 text-start font-semibold hover:bg-soft" @click="comboPick('{{ $k }}', v)" x-text="v"></button></li>
+                                        </template>
+                                        <li x-show="combo['{{ $k }}'].loading" class="px-3 py-2 text-sm text-muted">…</li>
+                                        <li x-show="!combo['{{ $k }}'].loading && comboShown('{{ $k }}').length === 0 && !comboCanAdd('{{ $k }}')" class="px-3 py-2 text-sm text-muted">{{ __('ui.lookup.none') }}</li>
+                                        <li x-show="comboCanAdd('{{ $k }}')">
+                                            <button type="button" class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-start font-bold text-brand hover:bg-soft" @click="comboAdd('{{ $k }}')">{!! icon_svg('plus', 'size-4 shrink-0') !!}<span x-text="messages.addValue.replace(':value', String(data['{{ $k }}']).trim())"></span></button>
+                                        </li>
+                                    </ul>
+                                </div>
+                            @elseif ($f['type'] === 'textarea')
                                 <textarea id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" :disabled="!applies('{{ $k }}')" rows="4" maxlength="10000" class="field min-h-28 py-2.5"></textarea>
                             @else
                                 <input id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" :disabled="!applies('{{ $k }}')" @class(['field', 'field-doc' => $f['large']])
@@ -251,6 +269,9 @@
                 </div>
             </section>
         @endforeach
+
+        {{-- Room for an open dropdown at the end of the page, so it can scroll clear of the action bar. --}}
+        <div class="h-72" x-show="comboAnyOpen()" x-cloak aria-hidden="true"></div>
 
         {{-- Always reachable: above the phone tab bar, at the bottom on desktop. --}}
         <div class="actionbar">

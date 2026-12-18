@@ -33,8 +33,8 @@ steps:
         options:
           - { value: logistics, label: { el: "Logistics", en: "Logistics" } }
           - { value: warehouse, label: { el: "Αποθήκη", en: "Warehouse" } }
-      - { key: carrier, type: text, carry: true, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
-      - { key: vehicle, type: text, carry: true, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
+      - { key: carrier, type: text, suggest: carriers, carry: true, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
+      - { key: vehicle, type: text, suggest: vehicles, suggest_new: true, carry: true, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
   - name: { el: "Φορτίο & παλέτες", en: "Load & pallets" }
     fields:
       - key: load_checks

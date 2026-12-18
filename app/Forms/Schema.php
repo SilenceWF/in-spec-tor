@@ -234,6 +234,9 @@ class Schema
             'confirm_all' => $type === 'checklist' && (bool) ($f['confirm_all'] ?? true),
             // A text field shown big (the document number).
             'large' => $type === 'text' && (bool) ($f['large'] ?? false),
+            // A text field with a dropdown of known values (the ERP's list plus values people added); free text stays possible.
+            'suggest' => $type === 'text' && preg_match('/^[a-z][a-z0-9_]{0,30}$/', (string) ($f['suggest'] ?? '')) ? (string) $f['suggest'] : null,
+            'suggest_new' => $type === 'text' && ! empty($f['suggest']) && (bool) ($f['suggest_new'] ?? false),
             // Copied into the next document of the same vehicle ("Add another document to this vehicle").
             'carry' => in_array($type, ['text', 'choice', 'checklist', 'number', 'multi'], true) && (bool) ($f['carry'] ?? false),
             'when' => $when, 'required_when_flagged' => $flagged,

@@ -22,6 +22,21 @@ async function shrink(file, maxSide = 1600, quality = 0.82) {
     }
 }
 
+/** Text to compare while typing in a dropdown: no case, no accents. */
+const lookFor = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+const GREEK_LATIN = { Α: 'A', Β: 'B', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Υ: 'Y', Χ: 'X' };
+
+/** "The same value" the way the server sees it: no spaces or dashes, Greek capitals that look Latin become Latin (plates). */
+const sameKey = (s) =>
+    s
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .toUpperCase()
+        .replace(/[\s.\-_/]+/g, '')
+        .replace(/[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ]/g, (c) => GREEK_LATIN[c]);
+const sameValue = (a, b) => sameKey(a) === sameKey(b);
+
 /**
  * The inspection form: one step per screen, a checklist of big tap targets, photos taken with the
  * camera, a signature pad, and a draft kept on the server (and in this browser) so nothing is lost
@@ -33,6 +48,8 @@ export default (cfg) => ({
     missing: [],
     photos: {},
     sig: {},
+    messages: cfg.messages,
+    combo: {}, // per dropdown field: { open, items, loaded, loading, canAdd }
     method: {}, // per checklist: '' (not answered yet), 'all' (everything compliant, one tap) or 'items' (item by item)
     profileSignature: cfg.profileSignature || null,
     erpState: '', // '', 'searching', 'found', 'none', 'error'
@@ -89,6 +106,7 @@ export default (cfg) => ({
             }
             this.data[f.key] = v;
         }
+        for (const f of cfg.fields) if (f.suggest) this.combo[f.key] = { open: false, items: [], loaded: false, loading: false, canAdd: false, q: '' };
         this.restored = !!local && !!local.data;
         // Fields filled from the ERP and not touched since (kept for the record).
         for (const k of cfg.erpFilled || []) if (this.data[k]) this.erpFilled[k] = this.data[k];
@@ -278,7 +296,7 @@ export default (cfg) => ({
         if (!cfg.erpUrl || !cfg.documentKey || cfg.preview) return;
         const n = String(this.data[cfg.documentKey] || '').trim();
         if (n === this.erpLast) return;
-        if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{2,39}$/.test(n)) {
+        if (!/^[\p{L}\p{N}][\p{L}\p{N}._\/ -]{2,39}$/u.test(n)) {
             this.erpState = '';
             return;
         }
@@ -324,6 +342,74 @@ export default (cfg) => ({
             this.erpState = 'error';
             this.erpMsg = cfg.messages.erpError;
             this.erpLast = '';
+        }
+    },
+
+    // ── dropdown with typing: known values (ERP + added by people), or type a new one ──
+    /** typing = true narrows the list to what was typed; opening by tap or focus shows everything. */
+    async comboOpen(k, force = false, typing = false) {
+        const c = this.combo[k];
+        if (!c) return;
+        c.q = typing ? String(this.data[k] ?? '') : '';
+        // Bring the field to the top, clear of the action bar, so the list that drops down is fully visible.
+        const wasOpen = c.open;
+        c.open = true;
+        if (!wasOpen) setTimeout(() => document.getElementById('f-' + k)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+        if (!c.loaded && !c.loading && cfg.lookupUrl) await this.comboLoad(k, force);
+    },
+    comboAnyOpen() {
+        return Object.values(this.combo).some((c) => c.open);
+    },
+    comboClose(k) {
+        if (this.combo[k]) this.combo[k].open = false;
+    },
+    async comboLoad(k) {
+        const c = this.combo[k];
+        c.loading = true;
+        try {
+            const res = await fetch(`${cfg.lookupUrl}/${this.field(k).suggest}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            if (res.ok) {
+                const out = await res.json();
+                c.items = out.items || [];
+                c.canAdd = !!out.can_add;
+                c.loaded = true;
+            }
+        } catch (e) {
+            /* the field still takes typed text */
+        } finally {
+            c.loading = false;
+        }
+    },
+    comboShown(k) {
+        const q = lookFor(this.combo[k].q);
+        const items = this.combo[k].items;
+        return (q ? items.filter((v) => lookFor(v).includes(q)) : items).slice(0, 100);
+    },
+    comboPick(k, v) {
+        this.data[k] = v;
+        this.combo[k].open = false;
+    },
+    comboCanAdd(k) {
+        const c = this.combo[k];
+        const v = String(this.data[k] ?? '').trim();
+        return c.canAdd && c.loaded && v.length >= 2 && /^[\p{L}\p{N}][\p{L}\p{N} .\/-]*$/u.test(v) && !c.items.some((x) => sameValue(x, v));
+    },
+    async comboAdd(k) {
+        const c = this.combo[k];
+        const value = String(this.data[k] ?? '').trim();
+        try {
+            const res = await fetch(`${cfg.lookupUrl}/${this.field(k).suggest}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({ value }),
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            const out = await res.json();
+            if (!c.items.includes(out.value)) c.items = [...c.items, out.value].sort((a, b) => a.localeCompare(b));
+            this.data[k] = out.value;
+            c.open = false;
+        } catch (e) {
+            toast(this.messages.addFailed);
         }
     },
 

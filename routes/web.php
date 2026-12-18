@@ -7,6 +7,7 @@ use App\Http\Controllers\BrandController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\ErpController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LookupController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SetupController;
@@ -60,6 +61,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/profile/signature', [ProfileController::class, 'store'])->name('profile.signature.store');
         Route::delete('/profile/signature', [ProfileController::class, 'destroy'])->name('profile.signature.destroy');
 
+        // Options of a dropdown field (ERP list + values people added) and adding one.
+        Route::get('/lookups/{list}', [LookupController::class, 'index'])->middleware('throttle:120,1')->name('lookups.index');
+        Route::post('/lookups/{list}', [LookupController::class, 'store'])->middleware('throttle:30,1')->name('lookups.store');
+
         // Look a document number up in the ERP (read-only) to fill in the form.
         Route::get('/erp/document', [ErpController::class, 'document'])->middleware('throttle:40,1')->name('erp.document');
     });
@@ -104,6 +109,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/forms/{form}/toggle', [Admin\FormController::class, 'toggle'])->name('forms.toggle');
         Route::get('/forms/{form}/download', [Admin\FormController::class, 'download'])->name('forms.download');
         Route::post('/forms/{form}/upload', [Admin\FormController::class, 'upload'])->name('forms.upload');
+
+        Route::get('/suggestions', [Admin\SuggestionController::class, 'index'])->name('suggestions.index');
+        Route::delete('/suggestions/{suggestion}', [Admin\SuggestionController::class, 'destroy'])->name('suggestions.destroy');
 
         Route::get('/departments', [Admin\DepartmentController::class, 'index'])->name('departments.index');
         Route::post('/departments', [Admin\DepartmentController::class, 'store'])->name('departments.store');

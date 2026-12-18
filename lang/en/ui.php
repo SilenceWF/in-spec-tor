@@ -204,4 +204,10 @@ return [
         'none' => 'Not found in the ERP. Please fill in the details by hand.',
         'error' => 'The ERP cannot be reached right now. Please fill in the details by hand.',
     ],
+    'lookup' => [
+        'add' => 'Add ":value" to the list',
+        'none' => 'No matches. Keep typing to enter a new value.',
+        'show' => 'Show the list',
+        'add_failed' => 'Could not add it to the list. The text you typed is still kept on the form.',
+    ],
 ];

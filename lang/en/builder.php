@@ -170,4 +170,7 @@ return [
     'carry_hint' => 'Used by “Add another document to this vehicle”.',
     'item_n' => 'Number printed on the paper form',
     'flagged_any' => 'Any checklist',
+    'suggest' => 'Dropdown list (optional)',
+    'suggest_hint' => 'A short name such as carriers or vehicles. The field stays free text, with a dropdown of known values (from the ERP list of that name, and values people added).',
+    'suggest_new' => 'Let people add new values to the list',
 ];

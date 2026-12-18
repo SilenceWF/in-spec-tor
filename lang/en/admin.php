@@ -230,6 +230,7 @@ return [
         'users' => 'Users',
         'departments' => 'Departments',
         'forms' => 'Forms',
+        'suggestions' => 'Dropdown lists',
         'audit' => 'Audit log',
         'settings' => 'Settings',
     ],
@@ -251,5 +252,13 @@ return [
         'with_deviation' => 'with deviation',
         'per_site' => 'By site',
         'inspections' => 'inspections',
+    ],
+    'suggestions' => [
+        'title' => 'Dropdown lists',
+        'lead' => 'Values people added to a dropdown by typing them (for example a new vehicle plate). Everyone sees them. Remove a typo here. Values that come from the ERP are not listed: they are managed there.',
+        'none' => 'Nobody has added a value yet.',
+        'remove' => 'Remove',
+        'confirm' => 'Remove ":value" from the dropdown? Inspections that already use it keep it.',
+        'removed' => 'Removed from the list.',
     ],
 ];

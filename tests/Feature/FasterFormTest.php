@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\FieldSuggestion;
 use App\Models\Submission;
 use App\Services\ErpLookup;
 use App\Services\UserSignature;
@@ -185,8 +186,10 @@ class FasterFormTest extends TestCase
         mkdir($dir);
         $db = new PDO('sqlite:'.$dir.'/erp.sqlite');
         $db->exec('CREATE TABLE docs (doc_no TEXT, customer_name TEXT, carrier_name TEXT, site_name TEXT)');
+        $db->exec('CREATE TABLE carriers_tbl (name TEXT)');
+        $db->exec("INSERT INTO carriers_tbl VALUES ('Trans-Hellas'), ('Αιγαίο Μεταφορές'), ('Trans-Hellas'), ('')");
         $db->exec("INSERT INTO docs VALUES ('94532', '  Alpha   Retail ', 'Trans-Hellas', 'ΑΠΟΘΗΚΗ'), ('77001', 'Nordic Trade', NULL, 'Unknown site')");
-        file_put_contents($dir.'/erp.yaml', "query: |\n  SELECT customer_name, carrier_name, site_name FROM docs WHERE doc_no = :document\nmap:\n  customer: customer_name\n  carrier: carrier_name\n  site: site_name\n");
+        file_put_contents($dir.'/erp.yaml', "query: |\n  SELECT customer_name, carrier_name, site_name FROM docs WHERE doc_no = :document\nmap:\n  customer: customer_name\n  carrier: carrier_name\n  site: site_name\nlists:\n  carriers: |\n    SELECT name FROM carriers_tbl ORDER BY 1\n");
         config(['erp.enabled' => true, 'erp.driver' => 'sqlite', 'erp.database' => $dir.'/erp.sqlite', 'erp.mapping_file' => $dir.'/erp.yaml']);
 
         return $dir;
@@ -234,11 +237,72 @@ class FasterFormTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'erp.lookup_failed']);
     }
 
+    public function test_dropdown_options_are_the_erp_list_plus_what_people_added(): void
+    {
+        $this->fakeErp();
+        $me = $this->person('submitter');
+
+        // The ERP list: de-duplicated, empty values dropped, searched without caring about case or Greek accents.
+        $res = $this->actingAs($me)->getJson('/lookups/carriers')->assertOk()->json();
+        $this->assertEqualsCanonicalizing(['Trans-Hellas', 'Αιγαίο Μεταφορές'], $res['items']);
+        $this->assertFalse($res['can_add']);
+        $this->assertTrue($res['from_erp']);
+        $this->assertSame(['Αιγαίο Μεταφορές'], $this->actingAs($me)->getJson('/lookups/carriers?q='.urlencode('αιγαιο'))->json('items'));
+
+        // New values can only be added to a list whose field allows it (vehicles), and are shared.
+        $this->actingAs($me)->postJson('/lookups/carriers', ['value' => 'Fast Cargo'])->assertForbidden();
+        $this->actingAs($me)->postJson('/lookups/vehicles', ['value' => 'ΥΝΑ-1234'])->assertOk()->assertJson(['value' => 'ΥΝΑ-1234', 'added' => true]);
+        // The same plate written another way (Latin letters, space instead of dash) is the same plate.
+        $this->actingAs($this->person('operator'))->postJson('/lookups/vehicles', ['value' => 'yna 1234'])->assertOk()->assertJson(['value' => 'ΥΝΑ-1234', 'added' => false]);
+        $this->assertDatabaseCount('field_suggestions', 1);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'suggestion.added']);
+        $this->assertSame(['ΥΝΑ-1234'], $this->actingAs($this->person('operator'))->getJson('/lookups/vehicles')->json('items'));
+        $this->assertTrue($this->actingAs($me)->getJson('/lookups/vehicles')->json('can_add'));
+
+        // Bad values and unknown lists.
+        foreach (["x'--", 'a', str_repeat('A', 61), '<b>x</b>'] as $bad) {
+            $this->actingAs($me)->postJson('/lookups/vehicles', ['value' => $bad])->assertStatus(422);
+        }
+        $this->actingAs($me)->getJson('/lookups/nope')->assertNotFound();
+        $this->actingAs($me)->getJson('/lookups/Bad..Name')->assertNotFound();
+    }
+
+    public function test_only_admins_remove_added_values_and_reviewers_have_no_access(): void
+    {
+        $this->actingAs($this->person('submitter'))->postJson('/lookups/vehicles', ['value' => 'ΙΚΒ-5555'])->assertOk();
+        $row = FieldSuggestion::firstOrFail();
+
+        $this->actingAs($this->person('submitter'))->delete("/admin/suggestions/{$row->id}")->assertForbidden();
+        $this->actingAs($this->person('reviewer'))->getJson('/lookups/vehicles')->assertForbidden();
+        $this->actingAs($this->person('reviewer'))->postJson('/lookups/vehicles', ['value' => 'ΙΚΒ-6666'])->assertForbidden();
+        $this->actingAs($this->person('admin'))->get('/admin/suggestions')->assertOk()->assertSee('ΙΚΒ-5555');
+        $this->actingAs($this->person('admin'))->delete("/admin/suggestions/{$row->id}")->assertRedirect();
+        $this->assertDatabaseCount('field_suggestions', 0);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'suggestion.removed']);
+    }
+
+    public function test_greek_document_codes_are_accepted_and_the_lists_are_checked(): void
+    {
+        $this->fakeErp();
+        $me = $this->person('submitter');
+        $this->actingAs($me)->getJson('/erp/document?number='.urlencode('ΤΔΑ-Ν25-56217').'&form=loading-inspection')->assertOk()->assertJson(['enabled' => true, 'found' => false]);
+
+        $erp = app(ErpLookup::class);
+        $this->assertNull($erp->queryProblem('SELECT name FROM carriers_tbl', false));
+        $this->assertNotNull($erp->queryProblem('DELETE FROM carriers_tbl', false));
+        $this->assertNotNull($erp->queryProblem('SELECT 1; SELECT 2', false));
+
+        $dir = dirname((string) config('erp.mapping_file'));
+        file_put_contents($dir.'/erp.yaml', "query: |\n  SELECT 1 AS a FROM docs WHERE doc_no = :document\nmap:\n  customer: a\nlists:\n  evil: |\n    UPDATE docs SET doc_no = 'x'\n");
+        $this->expectException(\RuntimeException::class);
+        $erp->mapping();
+    }
+
     public function test_the_erp_test_command_reports_what_it_finds(): void
     {
         $this->artisan('erp:test')->assertFailed();
         $this->fakeErp();
-        $this->artisan('erp:test')->expectsOutputToContain('Mapping is valid')->assertSuccessful();
+        $this->artisan('erp:test')->expectsOutputToContain('Mapping is valid')->expectsOutputToContain('List carriers: 2 values')->assertSuccessful();
         $this->artisan('erp:test 94532')->expectsOutputToContain('customer = Alpha Retail')->assertSuccessful();
         $this->artisan('erp:test 00000')->expectsOutputToContain('no row was found')->assertSuccessful();
         $this->artisan('erp:test')->doesntExpectOutputToContain('password')->assertSuccessful();

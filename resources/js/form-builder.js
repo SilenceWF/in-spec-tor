@@ -104,6 +104,8 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
             confirm_all: f.confirm_all ?? true,
             large: !!f.large,
             carry: !!f.carry,
+            suggest: f.suggest ?? '',
+            suggest_new: !!f.suggest_new,
             options,
             items,
             when: f.when ? { field: f.when.field ?? '', in: f.when.in ?? null, not: f.when.not ?? null } : null,
@@ -272,7 +274,11 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         if (WIDE_TYPES.includes(type)) f.half = false;
         if (['note', 'user'].includes(type)) f.required = false;
         if (!['text', 'textarea'].includes(type)) f.required_when_flagged = null;
-        if (type !== 'text') f.large = false;
+        if (type !== 'text') {
+            f.large = false;
+            f.suggest = '';
+            f.suggest_new = false;
+        }
         if (!['text', 'choice', 'checklist', 'number', 'multi'].includes(type)) f.carry = false;
     },
     addOption(f) {

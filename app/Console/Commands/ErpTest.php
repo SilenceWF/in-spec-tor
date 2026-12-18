@@ -33,6 +33,11 @@ class ErpTest extends Command
         }
         $this->info('Mapping is valid: '.count($mapping['map']).' field(s) → '.implode(', ', array_keys($mapping['map'])));
 
+        foreach (array_keys($mapping['lists']) as $name) {
+            $values = $erp->list($name);
+            $values === [] ? $this->warn("List {$name}: no values (query returned nothing or failed, see storage/logs/laravel.log)") : $this->info("List {$name}: ".count($values).' values, for example: '.implode(', ', array_slice($values, 0, 3)));
+        }
+
         $number = $this->argument('number');
         if (! $number) {
             $this->line('Add a document number to try a real lookup: php artisan erp:test 94532');

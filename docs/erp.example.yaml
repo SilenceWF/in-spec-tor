@@ -1,20 +1,38 @@
-# Copy to storage/app/erp.yaml on the server and adjust. Not part of the repository's data:
-# the real file names tables and columns of your ERP, so keep it out of git.
+# Copy to storage/app/erp.yaml on the server and adjust. It names tables and columns of your ERP, so it
+# lives on the server, not in git.
 #
-# One SELECT that returns the header of one document. Rules:
-#  - it must start with SELECT (or WITH), be a single statement and filter on :document
-#    (the number typed on the form is always passed as a bound parameter);
-#  - if several rows come back, the first one is used;
-#  - the ERP account in .env should be allowed to SELECT from this view only.
+# 1) The document: one SELECT that returns the header of one document, found by the number typed on the form
+#    (:document is always passed as a bound parameter). Rules for every query here: it must start with SELECT
+#    (or WITH), be a single statement, and contain no write/exec keywords. The ERP account should only be
+#    allowed to SELECT anyway. If several rows come back, the first one is used.
 query: |
-  SELECT CustomerName, CarrierName, SiteName
-  FROM dbo.vDispatchDocuments
-  WHERE DocumentNo = :document
+  SELECT TOP 1
+         ta.Name           AS customer,
+         tr.Name           AS carrier,
+         d.fConveyanceCode AS vehicle
+  FROM ESFIDocumentTrade d
+  LEFT JOIN ESFITradeAccount ta ON ta.GID = d.fTradeAccountGID
+  LEFT JOIN ESGOPerson tr       ON tr.GID = d.fTransporterGID
+  WHERE d.ADCode = :document
 
-# Form field key  →  column name returned by the query.
-# A "choice" field (like the site) is matched against the option's value or label, in any language,
-# ignoring case and Greek accents: if nothing matches, the field is simply left empty.
+# Form field key  →  column returned by the query. A "choice" field (like a site) is matched against the
+# option's value or label, in any language, ignoring case and Greek accents; no match leaves it empty.
 map:
-  customer: CustomerName
-  carrier: CarrierName
-  site: SiteName
+  customer: customer
+  carrier: carrier
+  vehicle: vehicle
+
+# 2) Dropdown lists. Each one is a SELECT whose FIRST column is the value shown. A form text field with
+#    `suggest: carriers` (or `vehicles`) offers these values (cached for 15 minutes), next to anything people
+#    added by typing it (only fields with `suggest_new: true`). Free text always stays possible.
+lists:
+  carriers: |
+    SELECT MIN(p.Name) AS Name
+    FROM ESGOPerson p
+    JOIN ESGOPersonLists l ON l.fPersonCodeGID = p.GID
+    WHERE l.MemberOfList = 1
+    GROUP BY p.GID, p.Code
+    ORDER BY p.Code
+  # vehicles: only trucks. Fill in the table and columns found with `php artisan erp:discover --tables=ESGOConveyance`
+  # vehicles: |
+  #   SELECT c.<PlateColumn> FROM ESGOConveyance c WHERE <only trucks> ORDER BY 1
