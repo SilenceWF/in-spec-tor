@@ -82,6 +82,8 @@ return [
         'photos' => 'Photos',
         'signature' => 'Signature',
         'user' => 'Inspector',
+        'document' => 'Document number',
+        'site' => 'Site',
         'note' => 'Note',
     ],
     'type_help' => [
@@ -173,4 +175,8 @@ return [
     'suggest' => 'Dropdown list (optional)',
     'suggest_hint' => 'A short name such as carriers or vehicles. The field stays free text, with a dropdown of known values (from the ERP list of that name, and values people added).',
     'suggest_new' => 'Let people add new values to the list',
+    'prefixes' => 'Document prefixes',
+    'prefixes_hint' => 'Separated by commas, e.g. ΤΔΑ, ΔΑΠ. The first part of the number is chosen from these.',
+    'document_site' => 'Site field it sets',
+    'document_site_hint' => 'The row has three parts: prefix, site code (from Admin → Sites) and number. Pick the Site field that the site code fills in.',
 ];

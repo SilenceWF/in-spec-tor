@@ -138,7 +138,7 @@ class SubmissionController extends Controller
         $late = [];
         $form = Form::active()->first();
         $fields = $form?->definition()->fields() ?? [];
-        $columns = array_filter($fields, fn ($f) => in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user'], true));
+        $columns = array_filter($fields, fn ($f) => in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user', 'document', 'site'], true));
 
         $this->filtered($request, $request->user(), false)->orderBy('id')->chunk(200, function ($chunk) use (&$rows, &$late, $columns) {
             foreach ($chunk as $s) {

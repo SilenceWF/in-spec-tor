@@ -4,7 +4,7 @@
     $types = [
         'text' => 'type', 'textarea' => 'align-left', 'number' => 'hash', 'date' => 'calendar', 'datetime' => 'calendar-clock',
         'choice' => 'circle-dot', 'multi' => 'list-checks', 'checklist' => 'clipboard-check', 'photos' => 'camera',
-        'signature' => 'pen-line', 'user' => 'user-round', 'note' => 'info',
+        'signature' => 'pen-line', 'user' => 'user-round', 'note' => 'info', 'document' => 'file-text', 'site' => 'map-pin',
     ];
     $typeIcon = fn (string $expr) => collect($types)->map(fn ($icon, $t) => '<span x-show="'.$expr.' === \''.$t.'\'" class="contents">'.icon_svg($icon, 'size-4').'</span>')->implode('');
     $config = [

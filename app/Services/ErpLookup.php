@@ -60,7 +60,8 @@ class ErpLookup
         foreach ($mapping['map'] as $fieldKey => $column) {
             $field = $def->field((string) $fieldKey);
             $raw = $row[strtolower((string) $column)] ?? null;
-            if (! $field || $raw === null || trim((string) $raw) === '') {
+            // The site and the document number come from the form's own document row, never from the ERP.
+            if (! $field || in_array($field['type'], ['site', 'document'], true) || $raw === null || trim((string) $raw) === '') {
                 continue;
             }
             $value = $this->clean((string) $raw);

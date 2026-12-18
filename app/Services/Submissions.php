@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Forms\Definition;
 use App\Models\Attachment;
 use App\Models\Form;
+use App\Models\Site;
 use App\Models\Submission;
 use App\Models\SubmissionRevision;
 use App\Models\User;
@@ -121,6 +122,7 @@ class Submissions
             : [];
         $ownSignatures = $submission ? $submission->attachments()->where('kind', Attachment::SIGNATURE)->pluck('id')->all() : [];
 
+        $claimedSites = $def->claimedSiteFields();
         foreach ($def->fields() as $key => $f) {
             if ($f['type'] === 'note' || ! $def->applies($f, $data)) {
                 continue;
@@ -134,6 +136,57 @@ class Submissions
             };
 
             switch ($f['type']) {
+                case 'site':
+                    // A site set by the document-number row comes from that row (below); otherwise it is a plain choice.
+                    if (in_array($key, $claimedSites, true)) {
+                        break;
+                    }
+                    $value = trim((string) ($input[$key] ?? ''));
+                    if ($value === '') {
+                        if ($required) {
+                            $fail('required');
+                        }
+
+                        break;
+                    }
+                    if (! $this->siteUsable($value, $existing[$key] ?? null)) {
+                        $fail('invalid');
+
+                        break;
+                    }
+                    $data[$key] = $value;
+
+                    break;
+
+                case 'document':
+                    $value = trim((string) ($input[$key] ?? ''));
+                    if ($value === '') {
+                        if ($required) {
+                            $fail('required');
+                        }
+
+                        break;
+                    }
+                    // PREFIX-SITECODE-NUMBER, e.g. ΤΔΑ-Ν25-56217: a known prefix, an existing site, digits.
+                    if (! preg_match('/^([\p{L}\p{N}]{1,10})-([\p{L}\p{N}]{1,12})-([0-9]{1,10})$/u', $value, $m)) {
+                        $fail('invalid');
+
+                        break;
+                    }
+                    [$prefix, $code] = [mb_strtoupper($m[1]), mb_strtoupper($m[2])];
+                    $kept = ($existing[$key] ?? null) === $prefix.'-'.$code.'-'.$m[3];
+                    if ((! in_array($prefix, $f['prefixes'], true) && ! $kept) || ! $this->siteUsable($code, $existing[$f['site_field']] ?? null)) {
+                        $fail('invalid');
+
+                        break;
+                    }
+                    $data[$key] = $prefix.'-'.$code.'-'.$m[3];
+                    if ($f['site_field']) {
+                        $data[$f['site_field']] = $code;
+                    }
+
+                    break;
+
                 case 'user':
                     $data[$key] = (string) ($existing[$key] ?? $inspector->name);
 
@@ -266,11 +319,20 @@ class Submissions
         return [$data, $signatures, $errors];
     }
 
+    /** A site that exists and is active (or the one the record already has, even if it was switched off since). */
+    private function siteUsable(string $code, mixed $current): bool
+    {
+        return $code === $current || Site::query()->where('code', $code)->where('is_active', true)->exists();
+    }
+
     /** Columns derived from the answers: title, site, date, deviation flag and the search text. */
     public function derived(Definition $def, array $answers, User $submitter): array
     {
         $title = $def->display($def->field($def->titleField()) ?? ['type' => 'text', 'options' => []], $answers[$def->titleField()] ?? null);
         $site = $def->siteField() ? ($answers[$def->siteField()] ?? null) : null;
+        if (is_string($site) && ($siteDef = $def->field($def->siteField())) && $siteDef['type'] === 'site') {
+            $site = Site::nameFor($site);
+        }
         // A site chosen from a list is stored by its name in the company's default language, so lists and filters agree.
         if (is_string($site) && ($siteDef = $def->field($def->siteField())) && ! empty($siteDef['options'])) {
             foreach ($siteDef['options'] as $option) {
@@ -290,7 +352,7 @@ class Submissions
 
         $parts = [$submitter->name];
         foreach ($def->fields() as $key => $f) {
-            if (in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user'], true)) {
+            if (in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user', 'document', 'site'], true)) {
                 $parts[] = $def->display($f, $answers[$key] ?? null);
             }
         }
@@ -324,7 +386,7 @@ class Submissions
         $answers = [];
         $meta = ['methods' => [], 'reused' => []];
         foreach ($def->fields() as $key => $f) {
-            if (empty($f['carry']) || ! isset($from[$key]) || ! in_array($f['type'], ['text', 'choice', 'checklist', 'number', 'multi'], true)) {
+            if (empty($f['carry']) || ! isset($from[$key]) || ! in_array($f['type'], ['text', 'choice', 'checklist', 'number', 'multi', 'site'], true)) {
                 continue;
             }
             $answers[$key] = $from[$key];

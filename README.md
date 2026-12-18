@@ -39,7 +39,7 @@ Greek: [README.el.md](README.el.md) · Licence: [Apache-2.0](LICENSE)
   the people who load) from *Load & pallets* (3 to 10). **Add another document to this vehicle**
   starts the next inspection with the vehicle details and vehicle checks already in (marked as
   carried over).
-- **Document number** (παραστατικό) shown big beside the reference in the form, lists, detail page and PDF.
+- **Document number** (παραστατικό) typed as three parts in one row (prefix · site code · number, e.g. ΤΔΑ-Ν25-56217), shown big beside the reference in the form, lists, detail page and PDF. The sites and their codes are managed in **Admin → Sites**.
 - **Saved signature:** draw or upload it once under **My signature** and sign with one tap; every
   record keeps its own copy and says it was signed with the saved signature.
 - **ERP lookup (optional, read-only):** type the document number and the customer, carrier and site

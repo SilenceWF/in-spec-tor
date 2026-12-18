@@ -113,6 +113,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/suggestions', [Admin\SuggestionController::class, 'index'])->name('suggestions.index');
         Route::delete('/suggestions/{suggestion}', [Admin\SuggestionController::class, 'destroy'])->name('suggestions.destroy');
 
+        Route::get('/sites', [Admin\SiteController::class, 'index'])->name('sites.index');
+        Route::post('/sites', [Admin\SiteController::class, 'store'])->name('sites.store');
+        Route::put('/sites/{site}', [Admin\SiteController::class, 'update'])->name('sites.update');
+
         Route::get('/departments', [Admin\DepartmentController::class, 'index'])->name('departments.index');
         Route::post('/departments', [Admin\DepartmentController::class, 'store'])->name('departments.store');
         Route::put('/departments/{department}', [Admin\DepartmentController::class, 'update'])->name('departments.update');

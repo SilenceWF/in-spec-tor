@@ -1,0 +1,6 @@
+# Sites of the fictional Helios Foods: the code is the middle part of a document number (ΤΔΑ-Α01-12345).
+# Edit them later in Admin → Sites (a name changed there is not overwritten when the pack is installed again).
+- code: Α01
+  name: Αποθήκη
+- code: Λ01
+  name: Logistics

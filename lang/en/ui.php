@@ -210,4 +210,10 @@ return [
         'show' => 'Show the list',
         'add_failed' => 'Could not add it to the list. The text you typed is still kept on the form.',
     ],
+    'document' => [
+        'prefix' => 'Document type',
+        'site' => 'Site code',
+        'number' => 'Document number',
+        'no_sites' => 'No sites are set up yet. An administrator adds them under Admin → Sites.',
+    ],
 ];

@@ -231,6 +231,7 @@ return [
         'dashboard' => 'Overview',
         'users' => 'Users',
         'departments' => 'Departments',
+        'sites' => 'Sites',
         'forms' => 'Forms',
         'suggestions' => 'Dropdown lists',
         'audit' => 'Audit log',
@@ -262,5 +263,15 @@ return [
         'remove' => 'Remove',
         'confirm' => 'Remove ":value" from the dropdown? Inspections that already use it keep it.',
         'removed' => 'Removed from the list.',
+    ],
+    'sites' => [
+        'title' => 'Sites',
+        'lead' => 'The places inspections are made. Each site has a code that appears in its document numbers (for example ΤΔΑ-Ν25-56217: the middle part). The inspection form offers these sites; choosing one sets the code in the document number.',
+        'code' => 'Code',
+        'name' => 'Name',
+        'active' => 'Active',
+        'new' => 'New site',
+        'none' => 'No sites yet. Add the first one below.',
+        'code_hint' => 'Letters and digits only, up to 12. A site is never deleted (inspections keep it): switch it off instead.',
     ],
 ];

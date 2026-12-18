@@ -108,12 +108,25 @@
                     <div class="flex flex-wrap gap-x-5 gap-y-2">
                         <label class="flex items-center gap-2 font-semibold" x-show="field.type === 'checklist'"><input type="checkbox" x-model="field.confirm_all" class="size-4 accent-[var(--brand)]">{{ __('builder.confirm_all') }}</label>
                         <label class="flex items-center gap-2 font-semibold" x-show="field.type === 'text'"><input type="checkbox" x-model="field.large" class="size-4 accent-[var(--brand)]">{{ __('builder.large') }}</label>
-                        <label class="flex items-center gap-2 font-semibold" x-show="['text','choice','checklist','number','multi'].includes(field.type)"><input type="checkbox" x-model="field.carry" class="size-4 accent-[var(--brand)]">{{ __('builder.carry') }}</label>
+                        <label class="flex items-center gap-2 font-semibold" x-show="['text','choice','checklist','number','multi','site'].includes(field.type)"><input type="checkbox" x-model="field.carry" class="size-4 accent-[var(--brand)]">{{ __('builder.carry') }}</label>
                     </div>
                     <div x-show="field.type === 'text'" class="rounded-xl bg-soft p-3">
                         <label class="label" for="b-suggest">{{ __('builder.suggest') }}<span class="hint">{{ __('builder.suggest_hint') }}</span></label>
                         <input id="b-suggest" x-model="field.suggest" @input="field.suggest = field.suggest.toLowerCase().replace(/[^a-z0-9_]/g, '')" class="field font-mono" maxlength="31" placeholder="carriers" spellcheck="false" autocapitalize="none">
                         <label class="mt-2 flex items-center gap-2 font-semibold" x-show="field.suggest"><input type="checkbox" x-model="field.suggest_new" class="size-4 accent-[var(--brand)]">{{ __('builder.suggest_new') }}</label>
+                    </div>
+                    <div x-show="field.type === 'document'" class="space-y-3 rounded-xl bg-soft p-3">
+                        <div>
+                            <label class="label" for="b-prefixes">{{ __('builder.prefixes') }}<span class="hint">{{ __('builder.prefixes_hint') }}</span></label>
+                            <input id="b-prefixes" x-model="field.prefixes" class="field font-mono" maxlength="80" placeholder="ΤΔΑ, ΔΑΠ" spellcheck="false">
+                        </div>
+                        <div>
+                            <label class="label" for="b-docsite">{{ __('builder.document_site') }}<span class="hint">{{ __('builder.document_site_hint') }}</span></label>
+                            <select id="b-docsite" x-model="field.site_field" class="field">
+                                <option value="">—</option>
+                                <template x-for="f in fieldsOfTypes(['site'])" :key="f._id"><option :value="f.key" x-text="tr(f.label) || f.key" :selected="f.key === field.site_field"></option></template>
+                            </select>
+                        </div>
                     </div>
                     <p class="hint -mt-2" x-show="field.type === 'checklist'">{{ __('builder.confirm_all_hint') }}</p>
                     <p class="hint -mt-2" x-show="field.carry">{{ __('builder.carry_hint') }}</p>

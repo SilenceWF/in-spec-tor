@@ -66,17 +66,17 @@ class FasterFormTest extends TestCase
 
     public function test_the_document_number_is_shown_big_beside_the_reference(): void
     {
-        $s = $this->submitted('submitter', ['document' => 'ΤΔΑ-98765']);
-        $this->assertSame('ΤΔΑ-98765', $s->documentNumber());
-        $this->actingAs($this->person('submitter'))->get("/inspections/{$s->reference}")->assertOk()->assertSee('ΤΔΑ-98765')->assertSee('text-5xl', false);
-        $this->actingAs($this->person('submitter'))->get('/inspections')->assertOk()->assertSee('ΤΔΑ-98765');
+        $s = $this->submitted('submitter', ['document' => 'ΤΔΑ-Α01-98765']);
+        $this->assertSame('ΤΔΑ-Α01-98765', $s->documentNumber());
+        $this->actingAs($this->person('submitter'))->get("/inspections/{$s->reference}")->assertOk()->assertSee('ΤΔΑ-Α01-98765')->assertSee('text-5xl', false);
+        $this->actingAs($this->person('submitter'))->get('/inspections')->assertOk()->assertSee('ΤΔΑ-Α01-98765');
         // The paper numbers stay: vehicle checks are 1, 2 and 11.
         $this->actingAs($this->person('submitter'))->get("/inspections/{$s->reference}")->assertSeeInOrder(['>1<', '>2<', '>11<'], false);
     }
 
     public function test_another_document_for_the_same_vehicle_carries_the_vehicle_details_over(): void
     {
-        $s = $this->submitted('submitter', ['document' => 'DOC-1', 'customer' => 'Alpha Retail', 'carrier' => 'Aegean Freight', 'vehicle' => 'ΖΗΤ-555']);
+        $s = $this->submitted('submitter', ['document' => 'ΤΔΑ-Α01-10001', 'customer' => 'Alpha Retail', 'carrier' => 'Aegean Freight', 'vehicle' => 'ΖΗΤ-555']);
         $me = $this->person('submitter');
 
         $this->actingAs($me)->get("/inspections/{$s->reference}")->assertSee(__('ui.submission.next_document'));
@@ -87,7 +87,7 @@ class FasterFormTest extends TestCase
         $this->assertTrue($draft->isDraft());
         $this->assertSame('ΖΗΤ-555', $draft->answers['vehicle']);
         $this->assertSame('Aegean Freight', $draft->answers['carrier']);
-        $this->assertSame('warehouse', $draft->answers['site']);
+        $this->assertSame('Α01', $draft->answers['site']);
         $this->assertSame($s->answers['vehicle_checks'], $draft->answers['vehicle_checks']);
         $this->assertArrayNotHasKey('document', $draft->answers);
         $this->assertArrayNotHasKey('customer', $draft->answers);
@@ -95,13 +95,13 @@ class FasterFormTest extends TestCase
         $this->assertSame($s->reference, $draft->answers['_meta']['reused']['vehicle_checks']);
 
         // Finishing it keeps the "carried over" note, because the vehicle checks were not changed.
-        $this->actingAs($me)->put("/inspections/{$draft->reference}", $this->payload(['document' => 'DOC-2'])['data'] ? $this->payload(['document' => 'DOC-2', 'vehicle' => 'ΖΗΤ-555']) : [])->assertSessionHasNoErrors();
+        $this->actingAs($me)->put("/inspections/{$draft->reference}", $this->payload(['document' => 'ΤΔΑ-Α01-10002'])['data'] ? $this->payload(['document' => 'ΤΔΑ-Α01-10002', 'vehicle' => 'ΖΗΤ-555']) : [])->assertSessionHasNoErrors();
         $this->assertSame($s->reference, $draft->fresh()->answers['_meta']['reused']['vehicle_checks']);
 
         // Answering the section differently drops it.
         $vehicle = $this->answers()['vehicle_checks'];
         $vehicle['c02'] = 'na';
-        $this->actingAs($this->person('admin'))->put("/inspections/{$draft->reference}", $this->payload(['vehicle_checks' => $vehicle, 'document' => 'DOC-2']))->assertSessionHasNoErrors();
+        $this->actingAs($this->person('admin'))->put("/inspections/{$draft->reference}", $this->payload(['vehicle_checks' => $vehicle, 'document' => 'ΤΔΑ-Α01-10002']))->assertSessionHasNoErrors();
         $this->assertArrayNotHasKey('reused', $draft->fresh()->answers['_meta'] ?? []);
     }
 
@@ -201,7 +201,7 @@ class FasterFormTest extends TestCase
         $me = $this->person('submitter');
 
         $res = $this->actingAs($me)->getJson('/erp/document?number=94532&form=loading-inspection')->assertOk();
-        $res->assertJson(['enabled' => true, 'found' => true, 'fields' => ['customer' => 'Alpha Retail', 'carrier' => 'Trans-Hellas', 'site' => 'warehouse']]);
+        $res->assertJson(['enabled' => true, 'found' => true, 'fields' => ['customer' => 'Alpha Retail', 'carrier' => 'Trans-Hellas']]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'erp.lookup']);
 
         // Missing columns and sites that match no option are simply left out.

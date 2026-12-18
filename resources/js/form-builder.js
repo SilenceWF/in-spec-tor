@@ -41,8 +41,8 @@ const tx = (v) => {
 const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k.startsWith('_') ? undefined : v)));
 
 /** Types whose answer is typed or chosen, and so can be required, half width, shown under a condition… */
-const INPUT_TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'choice', 'multi'];
-const WIDE_TYPES = ['textarea', 'choice', 'multi', 'checklist', 'photos', 'signature', 'note'];
+const INPUT_TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'choice', 'multi', 'document', 'site'];
+const WIDE_TYPES = ['textarea', 'choice', 'multi', 'checklist', 'photos', 'signature', 'note', 'document'];
 
 export default ({ draft, rev, issues, published, urls, messages, openSubmissions }) => ({
     d: null,
@@ -104,6 +104,8 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
             confirm_all: f.confirm_all ?? true,
             large: !!f.large,
             carry: !!f.carry,
+            prefixes: Array.isArray(f.prefixes) ? f.prefixes.join(', ') : f.prefixes ?? '',
+            site_field: f.site_field ?? '',
             suggest: f.suggest ?? '',
             suggest_new: !!f.suggest_new,
             options,
@@ -257,6 +259,7 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         for (const x of this.allFields) {
             if (keys.includes(x.f.when?.field)) x.f.when = null;
             if (keys.includes(x.f.required_when_flagged)) x.f.required_when_flagged = null;
+            if (keys.includes(x.f.site_field)) x.f.site_field = '';
         }
         for (const k of ['title_field', 'site_field', 'document_field', 'date_field']) if (keys.includes(this.d[k])) this.d[k] = '';
     },
@@ -274,12 +277,16 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         if (WIDE_TYPES.includes(type)) f.half = false;
         if (['note', 'user'].includes(type)) f.required = false;
         if (!['text', 'textarea'].includes(type)) f.required_when_flagged = null;
+        if (type !== 'document') {
+            f.prefixes = '';
+            f.site_field = '';
+        }
         if (type !== 'text') {
             f.large = false;
             f.suggest = '';
             f.suggest_new = false;
         }
-        if (!['text', 'choice', 'checklist', 'number', 'multi'].includes(type)) f.carry = false;
+        if (!['text', 'choice', 'checklist', 'number', 'multi', 'site'].includes(type)) f.carry = false;
     },
     addOption(f) {
         const n = f.options.length + 1;

@@ -5,6 +5,7 @@ namespace App\Packs;
 use App\Forms\Schema;
 use App\Models\Department;
 use App\Models\Form;
+use App\Models\Site;
 use App\Services\Audit;
 use App\Services\Roster;
 use App\Support\Settings;
@@ -79,6 +80,7 @@ class PackLoader
             'dir' => $dir,
             'manifest' => $this->yaml($dir, 'pack.yaml') ?? [],
             'departments' => $this->yaml($dir, 'departments.yaml', optional: true) ?? [],
+            'sites' => $this->yaml($dir, 'sites.yaml', optional: true) ?? [],
             'people' => is_file($dir.'/people.csv') ? $this->roster->read($dir.'/people.csv', 'csv') : [],
             'forms' => [],
         ];
@@ -116,6 +118,11 @@ class PackLoader
                 ])->id;
             }
 
+            // Sites: matched on their code; a name changed in Admin → Sites is never overwritten, new sites are added.
+            foreach (array_values($pack['sites']) as $i => $site) {
+                Site::firstOrCreate(['code' => mb_strtoupper((string) $site['code'])], ['name' => trim((string) $site['name']), 'sort_order' => $i + 1, 'is_active' => true]);
+            }
+
             [$created, $updated] = $this->roster->apply($pack['people']);
 
             foreach ($pack['forms'] as $definition) {
@@ -125,6 +132,7 @@ class PackLoader
 
             return [
                 'departments' => count($pack['departments']),
+                'sites' => count($pack['sites']),
                 'people_created' => $created,
                 'people_updated' => $updated,
                 'forms' => count($pack['forms']),
@@ -234,6 +242,21 @@ class PackLoader
             if (isset($d['notify_email']) && ! filter_var($d['notify_email'], FILTER_VALIDATE_EMAIL)) {
                 $this->errors[] = "$where: notify_email is not a valid address.";
             }
+        }
+
+        $codes = [];
+        foreach (array_values($pack['sites']) as $i => $site) {
+            $where = 'sites.yaml item '.($i + 1);
+            $code = mb_strtoupper((string) ($site['code'] ?? ''));
+            if (! preg_match(Site::CODE_PATTERN, $code) || blank($site['name'] ?? null) || mb_strlen((string) $site['name']) > 80) {
+                $this->errors[] = "$where: 'code' (letters and digits, up to 12) and 'name' (up to 80 characters) are required.";
+
+                continue;
+            }
+            if (in_array($code, $codes, true)) {
+                $this->errors[] = "$where: duplicate code '$code'.";
+            }
+            $codes[] = $code;
         }
 
         array_push($this->errors, ...$this->roster->validate($pack['people'], 'people.csv', $keys));

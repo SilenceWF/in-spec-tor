@@ -50,8 +50,8 @@ class DemoSeed extends Command
             $input = [
                 'inspected_at' => now()->subDays(13 - $i)->setTime(7 + $i % 9, 15 * ($i % 4))->format('Y-m-d\TH:i'),
                 'customer' => self::CUSTOMERS[$i % count(self::CUSTOMERS)],
-                'document' => 'ΤΔΑ-'.(24100 + $i * 7),
-                'site' => $i % 3 === 0 ? 'logistics' : 'warehouse',
+                'document' => ($i % 3 === 0 ? 'ΔΑΠ-Λ01-' : 'ΤΔΑ-Α01-').(24100 + $i * 7),
+                'site' => $i % 3 === 0 ? 'Λ01' : 'Α01',
                 'carrier' => self::CARRIERS[$i % count(self::CARRIERS)],
                 'vehicle' => ['ΥΝΑ-', 'ΙΚΒ-', 'ΖΗΤ-', 'ΒΜΧ-'][$i % 4].(1000 + $i * 37),
                 'vehicle_checks' => $vehicle,

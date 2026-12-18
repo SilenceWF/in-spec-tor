@@ -27,6 +27,8 @@ return [
         'title_field' => '\'title_field\' must be the key of a field (it becomes the inspection title).',
         'site_field' => '\'site_field\' must be the key of a choice field.',
         'document_field' => '\'document_field\' must be the key of a text field (the document number).',
+        'document_prefixes' => 'field \':field\': a document field needs \'prefixes\' (for example TDA, DAP).',
+        'document_site' => 'field \':field\': \'site_field\' must be the key of a site field (type: site).',
         'date_field' => '\'date_field\' must be the key of a date or date/time field.',
         'single_type' => 'only one :type field is allowed per form.',
         'color' => '\'color\' must be a 6-digit hex colour.',

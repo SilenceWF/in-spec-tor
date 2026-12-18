@@ -68,12 +68,6 @@
             @endif
         @elseif ($f['type'] === 'textarea')
             <table class="grid" style="margin-bottom: 3mm"><tr><td class="k">{{ loc($f['label']) }}</td></tr><tr><td class="box" style="border: 0; padding: 2mm; border-top: 0.25mm solid #444; min-height: 12mm; white-space: pre-line;">{{ $def->display($f, $answers[$k] ?? null) }}</td></tr></table>
-        @elseif ($f['type'] === 'photos')
-            @php($list = $photos[$k] ?? collect())
-            @if ($list->isNotEmpty())
-                <h2>{{ loc($f['label']) }}</h2>
-                <div class="photos">@foreach ($list as $a)@if (\Illuminate\Support\Facades\Storage::disk('local')->exists($a->path))<img src="data:{{ $a->mime }};base64,{{ base64_encode(\Illuminate\Support\Facades\Storage::disk('local')->get($a->path)) }}">@endif @endforeach</div>
-            @endif
         @elseif ($f['type'] === 'signature')
             <table class="grid" style="margin-top: 3mm"><tr><td class="k" style="width: 40mm">{{ loc($f['label']) }}</td>
                 <td style="height: 18mm">@if (isset($signatures[$k]))<img src="{{ $signatures[$k]['uri'] }}" style="height: 15mm">@endif

@@ -56,6 +56,8 @@ export default (cfg) => ({
     erpMsg: '',
     erpLast: '',
     erpFilled: {},
+    erpTimer: null,
+    doc: { prefix: '', site: '', number: '' }, // the document number as three parts: prefix · site code · number
     busy: false,
     submitting: false,
     dirty: false,
@@ -106,6 +108,7 @@ export default (cfg) => ({
             }
             this.data[f.key] = v;
         }
+        this.initDocument();
         for (const f of cfg.fields) if (f.suggest) this.combo[f.key] = { open: false, items: [], loaded: false, loading: false, canAdd: false, q: '' };
         this.restored = !!local && !!local.data;
         // Fields filled from the ERP and not touched since (kept for the record).
@@ -123,6 +126,52 @@ export default (cfg) => ({
         window.addEventListener('resize', () => this.fitPads());
         this.$nextTick(() => this.fitPads());
         this.dirty = false;
+    },
+
+    // ── document number: prefix · site code · number ────────────────────────
+    documentField() {
+        return cfg.fields.find((f) => f.type === 'document');
+    },
+    initDocument() {
+        const f = this.documentField();
+        if (!f) return;
+        const m = String(this.data[f.key] || '').match(/^([^-]+)-([^-]+)-(\d+)$/u);
+        const known = cfg.sites.map((s) => s.code);
+        let remembered = '';
+        try {
+            remembered = localStorage.getItem('inspector:site') || '';
+        } catch (e) {
+            /* private mode */
+        }
+        const have = m ? m[2] : this.data[f.siteField] || '';
+        this.doc = {
+            prefix: m ? m[1] : f.prefixes[0] || '',
+            site: have || (known.includes(remembered) ? remembered : known.length === 1 ? known[0] : ''),
+            number: m ? m[3] : '',
+        };
+        if (m && !f.prefixes.includes(m[1])) f.prefixes.push(m[1]); // a record keeps the prefix it was made with
+        this.syncDocument(false);
+        this.$watch('doc', () => this.syncDocument(true), { deep: true });
+    },
+    siteName(code) {
+        return cfg.sites.find((s) => s.code === code)?.name ?? '';
+    },
+    syncDocument(search) {
+        const f = this.documentField();
+        const d = this.doc;
+        this.data[f.key] = d.prefix && d.site && d.number ? `${d.prefix}-${d.site}-${d.number}` : '';
+        if (f.siteField) this.data[f.siteField] = d.site;
+        if (d.site) {
+            try {
+                localStorage.setItem('inspector:site', d.site);
+            } catch (e) {
+                /* private mode */
+            }
+        }
+        if (search) {
+            clearTimeout(this.erpTimer);
+            this.erpTimer = setTimeout(() => this.lookupErp(), 700);
+        }
     },
 
     // ── answers and conditions ──────────────────────────────────────────────
@@ -296,6 +345,11 @@ export default (cfg) => ({
         if (!cfg.erpUrl || !cfg.documentKey || cfg.preview) return;
         const n = String(this.data[cfg.documentKey] || '').trim();
         if (n === this.erpLast) return;
+        // A document row is looked up only once the number looks complete.
+        if (this.documentField() && this.doc.number.length < 4) {
+            this.erpState = '';
+            return;
+        }
         if (!/^[\p{L}\p{N}][\p{L}\p{N}._\/ -]{2,39}$/u.test(n)) {
             this.erpState = '';
             return;

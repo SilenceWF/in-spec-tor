@@ -11,9 +11,17 @@
         foreach ($step['fields'] as $f) {
             $js[] = [
                 'key' => $f['key'], 'type' => $f['type'], 'required' => $f['required'], 'when' => $f['when'], 'flagged' => $f['required_when_flagged'],
-                'items' => count($f['items']), 'itemKeys' => array_column($f['items'], 'key'), 'confirmAll' => $f['confirm_all'] ?? false, 'suggest' => $f['suggest'] ?? null, 'suggestNew' => $f['suggest_new'] ?? false,
+                'items' => count($f['items']), 'itemKeys' => array_column($f['items'], 'key'), 'confirmAll' => $f['confirm_all'] ?? false, 'suggest' => $f['suggest'] ?? null, 'suggestNew' => $f['suggest_new'] ?? false, 'prefixes' => $f['prefixes'] ?? [], 'siteField' => $f['site_field'] ?? null,
                 'step' => $i, 'label' => loc($f['label']),
             ];
+        }
+    }
+    // The sites to choose from (active ones, plus the one this record already has).
+    $sites = \App\Models\Site::active()->ordered()->get(['code', 'name']);
+    foreach ($def->fieldsOfType('site') as $sk => $sf) {
+        $have = $answers[$sk] ?? null;
+        if ($have && ! $sites->contains('code', $have)) {
+            $sites->push(new \App\Models\Site(['code' => $have, 'name' => \App\Models\Site::nameFor($have)]));
         }
     }
     $photoData = collect($photos ?? [])->map(fn ($list) => collect($list)->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'url' => route('attachments.show', $a), 'state' => 'done'])->values())->all();
@@ -27,6 +35,7 @@
         'submitUrl' => $submission ? route('submissions.update', $submission) : ($preview ? '#' : route('submissions.store', $form)),
         'storeUrl' => $submission ? null : ($preview ? '#' : route('submissions.store', $form)),
         'methods' => (array) ($answers['_meta']['methods'] ?? []), 'erpFilled' => (array) ($answers['_meta']['erp'] ?? []),
+        'sites' => $sites->map(fn ($x) => ['code' => $x->code, 'name' => $x->name])->values(),
         'lookupUrl' => $preview ? null : url('/lookups'),
         'documentKey' => $def->documentField(), 'erpUrl' => $preview ? null : ($erpUrl ?? null), 'erpForm' => $form->key,
         'profileSignature' => $preview ? null : ($profileSignature ?? null),
@@ -75,7 +84,8 @@
                 <div class="grid gap-x-4 gap-y-4 sm:grid-cols-2">
                 @foreach ($step['fields'] as $f)
                     @php($k = $f['key'])
-                    @php($wide = ! $f['half'] || in_array($f['type'], ['multi', 'choice', 'textarea', 'checklist', 'photos', 'signature', 'note'], true))
+                    @continue($f['type'] === 'site' && in_array($k, $def->claimedSiteFields(), true))
+                    @php($wide = ! $f['half'] || in_array($f['type'], ['multi', 'choice', 'textarea', 'checklist', 'photos', 'signature', 'note', 'document'], true))
                     <div x-show="applies('{{ $k }}')" @class(['sm:col-span-2' => $wide]) id="f-{{ $k }}"
                         :class="missing.includes('{{ $k }}') && 'rounded-2xl outline-2 outline-offset-4 outline-bad'">
 
@@ -193,6 +203,44 @@
                                 </div>
                                 @error('data.'.$k)<p class="mt-1 text-sm font-semibold text-bad">{{ $message }}</p>@enderror
                             </div>
+
+                        @elseif ($f['type'] === 'document')
+                            {{-- The document number as three parts in one row: prefix · site code · number. --}}
+                            <fieldset>
+                                <legend class="label">{{ loc($f['label']) }}@if ($f['required'])<span class="text-brand"> *</span>@endif
+                                    @if ($f['hint'])<span class="hint">{{ loc($f['hint']) }}</span>@endif</legend>
+                                <div class="grid grid-cols-[5.25rem_6.5rem_minmax(0,1fr)] gap-2">
+                                    <select x-model="doc.prefix" class="field field-doc !px-2 !text-xl" aria-label="{{ __('ui.document.prefix') }}">
+                                        @foreach ($f['prefixes'] as $p)<option value="{{ $p }}">{{ $p }}</option>@endforeach
+                                    </select>
+                                    <select x-model="doc.site" class="field field-doc !px-2 !text-xl" aria-label="{{ __('ui.document.site') }}">
+                                        <option value="">—</option>
+                                        @foreach ($sites as $s)<option value="{{ $s->code }}">{{ $s->code }}</option>@endforeach
+                                    </select>
+                                    <input id="i-{{ $k }}" x-model="doc.number" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" enterkeyhint="next" placeholder="56217"
+                                        class="field field-doc" aria-label="{{ __('ui.document.number') }}" @input="doc.number = doc.number.replace(/\D/g, '')" @if (! $submission && ! $preview) autofocus @endif>
+                                </div>
+                                <p class="mt-1.5 text-sm font-semibold text-muted" x-show="doc.site" x-cloak x-text="siteName(doc.site)"></p>
+                                @if ($sites->isEmpty())<p class="mt-1.5 text-sm font-semibold text-warn">{{ __('ui.document.no_sites') }}</p>@endif
+                                <input type="hidden" name="data[{{ $k }}]" :value="data['{{ $k }}']">
+                                @if ($f['site_field'])<input type="hidden" name="data[{{ $f['site_field'] }}]" :value="data['{{ $f['site_field'] }}']">@endif
+                                @if (($erpUrl ?? null) && ! $preview)
+                                    <p class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold" x-show="erpState" x-cloak
+                                        :class="{'text-ok': erpState === 'found', 'text-muted': erpState === 'searching' || erpState === 'none', 'text-warn': erpState === 'error'}" role="status" aria-live="polite">
+                                        {!! icon_svg('database', 'size-4 shrink-0') !!}<span x-text="erpMsg"></span>
+                                    </p>
+                                    <template x-for="key in erpKeys()" :key="key"><input type="hidden" name="erp[]" :value="key"></template>
+                                @endif
+                                @error('data.'.$k)<p class="mt-1 text-sm font-semibold text-bad">{{ $message }}</p>@enderror
+                            </fieldset>
+
+                        @elseif ($f['type'] === 'site')
+                            <label class="label" for="i-{{ $k }}">{{ loc($f['label']) }}@if ($f['required'])<span class="text-brand"> *</span>@endif</label>
+                            <select id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" class="field">
+                                <option value="">—</option>
+                                @foreach ($sites as $s)<option value="{{ $s->code }}">{{ $s->name }} ({{ $s->code }})</option>@endforeach
+                            </select>
+                            @error('data.'.$k)<p class="mt-1 text-sm font-semibold text-bad">{{ $message }}</p>@enderror
 
                         @elseif ($f['type'] === 'user')
                             <label class="label" for="i-{{ $k }}">{{ loc($f['label']) }}@if ($f['hint'])<span class="hint">{{ loc($f['hint']) }}</span>@endif</label>

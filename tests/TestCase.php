@@ -44,7 +44,7 @@ abstract class TestCase extends BaseTestCase
         $load = array_fill_keys(['c03', 'c04', 'c05', 'c06', 'c07', 'c08', 'c09', 'c10'], 'yes');
 
         return array_replace([
-            'inspected_at' => '2026-03-02T08:30', 'customer' => 'Alpha Retail', 'document' => 'DOC-1', 'site' => 'warehouse',
+            'inspected_at' => '2026-03-02T08:30', 'customer' => 'Alpha Retail', 'document' => 'ΤΔΑ-Α01-12345', 'site' => 'Α01',
             'carrier' => 'Trans-Hellas', 'vehicle' => 'ΥΝΑ-1234', 'vehicle_checks' => $vehicle, 'load_checks' => $load, 'deviations' => '',
         ], $override);
     }

@@ -2,6 +2,8 @@
 
 namespace App\Forms;
 
+use App\Models\Site;
+
 /** A read-only view of one normalised form definition (see Schema). */
 class Definition
 {
@@ -47,6 +49,12 @@ class Definition
     public function documentField(): ?string
     {
         return $this->d['document_field'] ?? null;
+    }
+
+    /** Keys of the site fields that a document-number row sets (they are not asked as a question of their own). */
+    public function claimedSiteFields(): array
+    {
+        return array_values(array_filter(array_map(fn ($f) => $f['site_field'] ?? null, $this->fieldsOfType('document'))));
     }
 
     public function dateField(): ?string
@@ -169,6 +177,7 @@ class Definition
             'choice' => $label($value),
             'date' => local_date($value),
             'datetime' => $this->localDateTime((string) $value),
+            'site' => Site::nameFor((string) $value),
             default => is_array($value) ? '' : (string) $value,
         };
     }

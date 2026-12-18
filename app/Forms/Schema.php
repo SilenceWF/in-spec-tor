@@ -13,7 +13,7 @@ class Schema
     public const INPUT_TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'choice', 'multi'];
 
     /** Every type a field can have. */
-    public const TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'choice', 'multi', 'checklist', 'photos', 'signature', 'user', 'note'];
+    public const TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'choice', 'multi', 'checklist', 'photos', 'signature', 'user', 'note', 'document', 'site'];
 
     /** "required_when_flagged: *" means: when a deviation is marked in any checklist of the form. */
     public const ANY_CHECKLIST = '*';
@@ -102,18 +102,28 @@ class Schema
             $this->error('title_field', 'title_field');
         }
         $siteField = ($d['site_field'] ?? null) ? (string) $d['site_field'] : null;
-        if ($siteField !== null && (! isset($seen[$siteField]) || ! in_array($seen[$siteField]['type'], ['choice', 'text'], true))) {
+        if ($siteField !== null && (! isset($seen[$siteField]) || ! in_array($seen[$siteField]['type'], ['choice', 'text', 'site'], true))) {
             $this->error('site_field', 'site_field');
         }
+        foreach ($seen as $f) {
+            if ($f['type'] === 'document') {
+                if (! $f['prefixes']) {
+                    $this->error('steps', 'document_prefixes', ['field' => $f['key']]);
+                }
+                if (! isset($seen[$f['site_field'] ?? '']) || $seen[$f['site_field']]['type'] !== 'site') {
+                    $this->error('steps', 'document_site', ['field' => $f['key']]);
+                }
+            }
+        }
         $documentField = ($d['document_field'] ?? null) ? (string) $d['document_field'] : null;
-        if ($documentField !== null && (! isset($seen[$documentField]) || $seen[$documentField]['type'] !== 'text')) {
+        if ($documentField !== null && (! isset($seen[$documentField]) || ! in_array($seen[$documentField]['type'], ['text', 'document'], true))) {
             $this->error('document_field', 'document_field');
         }
         $dateField = ($d['date_field'] ?? null) ? (string) $d['date_field'] : (collect($seen)->first(fn ($f) => $f['type'] === 'datetime')['key'] ?? null);
         if ($dateField !== null && (! isset($seen[$dateField]) || ! in_array($seen[$dateField]['type'], ['datetime', 'date'], true))) {
             $this->error('date_field', 'date_field');
         }
-        foreach (['signature', 'user'] as $single) {
+        foreach (['signature', 'user', 'document', 'site'] as $single) {
             if (collect($seen)->where('type', $single)->count() > 1) {
                 $this->error('steps', 'single_type', ['type' => $single]);
             }
@@ -234,13 +244,30 @@ class Schema
             'confirm_all' => $type === 'checklist' && (bool) ($f['confirm_all'] ?? true),
             // A text field shown big (the document number).
             'large' => $type === 'text' && (bool) ($f['large'] ?? false),
+            // A document number typed as three parts (prefix – site code – number): the prefixes offered, and the site field the row sets.
+            'prefixes' => $type === 'document' ? $this->prefixes($f['prefixes'] ?? []) : [],
+            'site_field' => $type === 'document' && ! empty($f['site_field']) ? (string) $f['site_field'] : null,
             // A text field with a dropdown of known values (the ERP's list plus values people added); free text stays possible.
             'suggest' => $type === 'text' && preg_match('/^[a-z][a-z0-9_]{0,30}$/', (string) ($f['suggest'] ?? '')) ? (string) $f['suggest'] : null,
             'suggest_new' => $type === 'text' && ! empty($f['suggest']) && (bool) ($f['suggest_new'] ?? false),
             // Copied into the next document of the same vehicle ("Add another document to this vehicle").
-            'carry' => in_array($type, ['text', 'choice', 'checklist', 'number', 'multi'], true) && (bool) ($f['carry'] ?? false),
+            'carry' => in_array($type, ['text', 'choice', 'checklist', 'number', 'multi', 'site'], true) && (bool) ($f['carry'] ?? false),
             'when' => $when, 'required_when_flagged' => $flagged,
         ];
+    }
+
+    /** @return string[] upper-case letters and digits, no repeats */
+    private function prefixes(mixed $list): array
+    {
+        $out = [];
+        foreach ((array) (is_string($list) ? explode(',', $list) : $list) as $p) {
+            $p = mb_strtoupper(trim((string) $p));
+            if ($p !== '' && preg_match('/^[\p{L}\p{N}]{1,10}$/u', $p) && ! in_array($p, $out, true)) {
+                $out[] = $p;
+            }
+        }
+
+        return array_slice($out, 0, 8);
     }
 
     /** Translatable text as a locale map without empty languages (or null). */

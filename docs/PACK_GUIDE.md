@@ -144,6 +144,8 @@ steps:                               # one screen each on the phone
 | `photos` | Camera or gallery photos, shrunk on the phone before upload. Inspectors can add photos but not remove them; administrators can. |
 | `signature` | A signature drawn with a finger. At most one per form. |
 | `user` | The inspector, filled in automatically from the signed-in account. At most one per form. |
+| `document` | The document (παραστατικό) number as **three parts in one row**: a prefix from `prefixes` (e.g. `[ΤΔΑ, ΔΑΠ]`), the code of a site, and the number. It is stored whole (`ΤΔΑ-Ν25-56217`). `site_field` names the `site` field that the row fills in. At most one per form. |
+| `site` | A site chosen from **Admin → Sites** (never from the form file). When a `document` field names it in `site_field`, it is not asked on its own: the site code in the document number is the answer. At most one per form. |
 | `note` | Fixed text shown on the form (`label` is the text, `hint` the small print). Nothing is asked. |
 
 Field options: `key` (lowercase, required), `label` (required), `hint`, `required`, `half` (half width on
@@ -170,6 +172,12 @@ checklist) is answered
 flagged as a *deviation* in lists, filters, the dashboard and exports.
 
 ### Sites
+
+Sites live in **Admin → Sites** (name, code, active), not in the form. A pack can bring them in an optional
+`sites.yaml` (`- { code: Α01, name: Αποθήκη }`); installing again adds missing sites and never overwrites a
+name changed in Admin. Use a `site` field (with a `document` row that sets it) and point `site_field` at it.
+
+Older forms made the site list a `choice` field: that still works.
 
 Make the site list a `choice` field and point `site_field` at it. The chosen site is stored by its
 name in the company's default language so lists and filters agree. To add a site later, edit the form
