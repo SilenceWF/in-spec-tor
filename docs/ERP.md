@@ -44,7 +44,7 @@ Put the credentials in `.env` yourself; never paste them into chat, tickets or t
    php artisan erp:discover      # connects, then lists columns, relations and read permission of the tables
    php artisan erp:peek ESFIDocumentTrade --columns=Col1,Col2 --where=Col1 --value=94532
    ```
-   `erp:discover` without `ERP_DATABASE` lists the databases the user can see. `erp:peek` shows up to 10
+   `erp:discover` without `ERP_DATABASE` lists the databases the user can see. `erp:peek` shows up to 60
    rows of the columns you name (names are checked against the database; the value is a bound
    parameter), so pick columns without personal data.
 5. **`storage/app/erp.yaml`:** copy `docs/erp.example.yaml` and edit the query and the `map`.

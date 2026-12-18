@@ -27,7 +27,7 @@ class ErpPeek extends Command
 
             return self::FAILURE;
         }
-        $limit = max(1, min(10, (int) $this->option('limit')));
+        $limit = max(1, min(60, (int) $this->option('limit')));
 
         try {
             $actual = collect($erp->select('SELECT TABLE_SCHEMA AS s, COLUMN_NAME AS c FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ?', [$table], true));
