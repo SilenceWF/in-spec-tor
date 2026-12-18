@@ -12,7 +12,7 @@ use RuntimeException;
  */
 class ErpPeek extends Command
 {
-    protected $signature = 'erp:peek {table} {--columns= : Comma-separated column names (required)} {--where= : A column to filter on} {--value= : Its value} {--limit=3}';
+    protected $signature = 'erp:peek {table} {--columns= : Comma-separated column names} {--summary= : Instead of rows: the distinct values of this column with how often each occurs} {--where= : A column to filter on} {--value= : Its value} {--limit=3}';
 
     protected $description = 'Show a few rows of chosen columns of one ERP table (read-only). Pick columns without personal data.';
 
@@ -21,8 +21,9 @@ class ErpPeek extends Command
         $table = (string) $this->argument('table');
         $columns = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('columns')))));
         $where = (string) $this->option('where');
-        if (! $erp->configured() || ! $columns || ! ErpLookup::identifier($table)) {
-            $this->error('Usage: php artisan erp:peek TABLE --columns=Col1,Col2 [--where=Col --value=123] [--limit=3]');
+        $summary = (string) $this->option('summary');
+        if (! $erp->configured() || (! $columns && $summary === '') || ! ErpLookup::identifier($table) || ($summary !== '' && ! ErpLookup::identifier($summary))) {
+            $this->error('Usage: php artisan erp:peek TABLE --columns=Col1,Col2 [--where=Col --value=123] [--limit=3]   or   --summary=Col');
 
             return self::FAILURE;
         }
@@ -55,7 +56,18 @@ class ErpPeek extends Command
                 }
                 $cols[] = '['.$real.']';
             }
-            $sql = 'SELECT TOP '.$limit.' '.implode(', ', $cols).' FROM ['.$schema.'].['.$table.']';
+            if ($summary !== '') {
+                if (($sc = $pick($summary)) === null) {
+                    $this->error("Column {$summary} does not exist in {$table}.");
+
+                    return self::FAILURE;
+                }
+                $sql = 'SELECT TOP 40 ['.$sc.'] AS value, COUNT(*) AS n FROM ['.$schema.'].['.$table.']';
+                $groupBy = ' GROUP BY ['.$sc.'] ORDER BY n DESC';
+            } else {
+                $sql = 'SELECT TOP '.$limit.' '.implode(', ', $cols).' FROM ['.$schema.'].['.$table.']';
+                $groupBy = '';
+            }
             $bind = [];
             if ($where !== '') {
                 if (($w = $pick($where)) === null) {
@@ -65,9 +77,10 @@ class ErpPeek extends Command
                 }
                 $sql .= ' WHERE ['.$w.'] = ?';
                 $bind[] = (string) $this->option('value');
-            } else {
+            } elseif ($summary === '') {
                 $sql .= ' ORDER BY 1 DESC';
             }
+            $sql .= $groupBy;
             $rows = $erp->select($sql, $bind, true);
         } catch (RuntimeException $e) {
             $this->error($e->getMessage());

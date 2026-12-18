@@ -317,6 +317,7 @@ class FasterFormTest extends TestCase
         config(['erp.host' => '127.0.0.1', 'erp.username' => 'reader']);
         $this->artisan('erp:peek "Docs; DROP TABLE x" --columns=Code')->expectsOutputToContain('Usage')->assertFailed();
         $this->artisan('erp:peek ESFIDocumentTrade')->expectsOutputToContain('Usage')->assertFailed();
+        $this->artisan('erp:peek ESFIDocumentTrade --summary="a b"')->expectsOutputToContain('Usage')->assertFailed();
         $this->assertTrue(ErpLookup::identifier('ESFIDocumentTrade'));
         $this->assertFalse(ErpLookup::identifier('a b'));
         $this->assertFalse(ErpLookup::identifier("x'--"));
