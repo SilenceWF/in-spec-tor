@@ -33,7 +33,7 @@ class FasterFormTest extends TestCase
         $s = Submission::latest('id')->firstOrFail();
         $this->assertSame(array_fill_keys(['c01', 'c02', 'c11'], 'yes'), $s->answers['vehicle_checks']);
         $this->assertCount(8, $s->answers['load_checks']);
-        $this->assertSame(['vehicle_checks' => 'all', 'load_checks' => 'all'], $s->answers['_meta']['methods']);
+        $this->assertEquals(['vehicle_checks' => 'all', 'load_checks' => 'all'], $s->answers['_meta']['methods']);
         $this->assertFalse($s->has_deviation);
     }
 

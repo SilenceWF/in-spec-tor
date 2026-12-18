@@ -35,17 +35,6 @@ steps:
           - { value: warehouse, label: { el: "Αποθήκη", en: "Warehouse" } }
       - { key: carrier, type: text, carry: true, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
       - { key: vehicle, type: text, carry: true, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
-  - name: { el: "Όχημα & σφράγιση", en: "Vehicle & sealing" }
-    fields:
-      - key: vehicle_checks
-        type: checklist
-        carry: true
-        label: { el: "Όχημα και σφράγιση", en: "Vehicle and sealing" }
-        hint: { el: "Για όσους φορτώνουν το όχημα", en: "For the people who load the vehicle" }
-        items:
-          - { key: c01, n: 1, label: { el: "Το όχημα / container είναι καθαρό, στεγανό και χωρίς ξένες οσμές", en: "Vehicle / container is clean, airtight and free of foreign odours" } }
-          - { key: c02, n: 2, label: { el: "Δάπεδο, οροφή, τοιχώματα και πόρτες είναι άθικτα, με προστασία από καιρικές συνθήκες και υπερβολική θερμότητα", en: "Floor, roof, walls and doors are intact, protecting from weather and excessive heat" } }
-          - { key: c11, n: 11, label: { el: "Όχημα / container σφραγισμένο και καταγραφή αριθμού σφραγίδας όπου απαιτείται", en: "Vehicle / container sealed and seal number recorded where required" } }
   - name: { el: "Φορτίο & παλέτες", en: "Load & pallets" }
     fields:
       - key: load_checks
@@ -60,6 +49,17 @@ steps:
           - { key: c08, n: 8, label: { el: "Παλέτες κατάλληλες, σταθερές, χωρίς ορατή φθορά", en: "Pallets suitable, stable, with no visible damage" } }
           - { key: c09, n: 9, label: { el: "Σωστή στοίβαξη, ασφάλιση και προστασία από ζημιά / σύνθλιψη", en: "Correct stacking, securing and protection from damage / crushing" } }
           - { key: c10, n: 10, label: { el: "Το τελικό φορτίο ταιριάζει με τα παραστατικά και την καταγραφή παρτίδων / ποσοτήτων", en: "Final load matches the documents and the batch / quantity record" } }
+  - name: { el: "Όχημα & σφράγιση", en: "Vehicle & sealing" }
+    fields:
+      - key: vehicle_checks
+        type: checklist
+        carry: true
+        label: { el: "Όχημα και σφράγιση", en: "Vehicle and sealing" }
+        hint: { el: "Για όσους φορτώνουν το όχημα", en: "For the people who load the vehicle" }
+        items:
+          - { key: c01, n: 1, label: { el: "Το όχημα / container είναι καθαρό, στεγανό και χωρίς ξένες οσμές", en: "Vehicle / container is clean, airtight and free of foreign odours" } }
+          - { key: c02, n: 2, label: { el: "Δάπεδο, οροφή, τοιχώματα και πόρτες είναι άθικτα, με προστασία από καιρικές συνθήκες και υπερβολική θερμότητα", en: "Floor, roof, walls and doors are intact, protecting from weather and excessive heat" } }
+          - { key: c11, n: 11, label: { el: "Όχημα / container σφραγισμένο και καταγραφή αριθμού σφραγίδας όπου απαιτείται", en: "Vehicle / container sealed and seal number recorded where required" } }
   - name: { el: "Αποκλίσεις", en: "Deviations" }
     fields:
       - key: deviations
