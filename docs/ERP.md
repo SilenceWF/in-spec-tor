@@ -49,7 +49,8 @@ Put the credentials in `.env` yourself; never paste them into chat, tickets or t
    parameter), so pick columns without personal data.
 5. **`storage/app/erp.yaml`:** copy `docs/erp.example.yaml` and edit the query and the `map`.
    Readable by the web user: `sudo chgrp www-data storage/app/erp.yaml && sudo chmod 640 storage/app/erp.yaml`.
-6. `php artisan config:cache`, then test from the server:
+6. Rebuild the cached settings **as the web user** (a cache built by another user, or before the last `.env` edit, is
+   what the site keeps using): `sudo -u www-data php artisan config:cache`. Then test from the server:
    ```bash
    php artisan erp:test            # settings and mapping
    php artisan erp:test 94532      # one real lookup (use a real document number)

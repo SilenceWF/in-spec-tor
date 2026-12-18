@@ -112,6 +112,8 @@ return [
         'demo_users' => 'Demo accounts are active in production',
         'demo_users_fix' => ':n active demo account(s). Run: php artisan users:disable-demo',
         'local_auth' => 'Password sign-in is on in production',
+        'no_login' => 'No way to sign in is configured',
+        'no_login_fix' => 'Set MICROSOFT_CLIENT_ID, MICROSOFT_TENANT_ID and MICROSOFT_CLIENT_SECRET in .env, then run: sudo -u www-data php artisan config:cache',
         'debug' => 'Debug mode on in production',
         'storage' => 'Storage is writable',
         'database_exposed' => 'The SQLite database (:path) is inside the app folder, outside database/: a "git add ." would put it in git. Move it to database/database.sqlite (leave DB_DATABASE commented out in .env) or outside the app folder.',

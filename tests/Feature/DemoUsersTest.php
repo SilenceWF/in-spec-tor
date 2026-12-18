@@ -44,6 +44,17 @@ class DemoUsersTest extends TestCase
         $this->artisan('users:disable-demo')->assertSuccessful();
     }
 
+    public function test_the_system_check_warns_when_nobody_could_sign_in(): void
+    {
+        $keys = fn () => array_column(app(SystemCheck::class)->report(), 'key');
+        config(['portal.local_auth' => false, 'services.microsoft.client_id' => null]);
+        $this->assertContains('login', $keys());
+        config(['services.microsoft.client_id' => 'abc']);
+        $this->assertNotContains('login', $keys());
+        config(['portal.local_auth' => true, 'services.microsoft.client_id' => null]);
+        $this->assertNotContains('login', $keys());
+    }
+
     public function test_the_system_check_warns_in_production_only(): void
     {
         $keys = fn () => array_column(app(SystemCheck::class)->report(), 'key');

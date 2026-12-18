@@ -112,6 +112,8 @@ return [
         'demo_users' => 'Ενεργοί δοκιμαστικοί λογαριασμοί σε production',
         'demo_users_fix' => ':n ενεργοί δοκιμαστικοί λογαριασμοί. Εκτελέστε: php artisan users:disable-demo',
         'local_auth' => 'Η σύνδεση με κωδικό είναι ενεργή σε production',
+        'no_login' => 'Δεν έχει ρυθμιστεί κανένας τρόπος σύνδεσης',
+        'no_login_fix' => 'Ορίστε τα MICROSOFT_CLIENT_ID, MICROSOFT_TENANT_ID και MICROSOFT_CLIENT_SECRET στο .env και τρέξτε: sudo -u www-data php artisan config:cache',
         'debug' => 'Λειτουργία debug ενεργή σε production',
         'storage' => 'Δικαίωμα εγγραφής στο storage',
         'database_exposed' => 'Η βάση SQLite (:path) είναι μέσα στον φάκελο της εφαρμογής, εκτός database/: με ένα «git add .» θα ανέβει στο git. Μεταφέρετέ τη στο database/database.sqlite (στο .env αφήστε το DB_DATABASE σχολιασμένο) ή εκτός φακέλου.',

@@ -85,6 +85,10 @@ class SystemCheck
             'detail' => $mail->configured()
                 ? $mail->mailer().' · '.$mail->from().' · '.($mail->enabled() ? __('admin.mail.on') : __('admin.mail.off'))
                 : $mail->mailer().($mail->missing() !== ['MAIL_MAILER'] ? ' · '.__('admin.mail.missing', ['keys' => implode(', ', $mail->missing())]) : '')];
+        // Nobody can sign in when neither password nor Microsoft sign-in is available: say so before it happens.
+        if (! config('portal.local_auth') && ! filled(config('services.microsoft.client_id'))) {
+            $rows[] = ['key' => 'login', 'label' => __('admin.system.no_login'), 'ok' => false, 'detail' => __('admin.system.no_login_fix')];
+        }
         $rows[] = ['key' => 'sso', 'label' => __('admin.system.sso'), 'ok' => filled(config('services.microsoft.client_id')),
             'detail' => filled(config('services.microsoft.client_id')) ? 'Microsoft Entra ID' : '—', 'optional' => true];
 
