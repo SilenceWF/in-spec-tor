@@ -244,6 +244,21 @@ class FasterFormTest extends TestCase
         $this->artisan('erp:test')->doesntExpectOutputToContain('password')->assertSuccessful();
     }
 
+    public function test_the_setup_helpers_need_a_connection_and_safe_names(): void
+    {
+        config(['erp.host' => null, 'erp.username' => null, 'erp.driver' => 'dblib']);
+        $this->artisan('erp:discover')->expectsOutputToContain('ERP_HOST (or ERP_IP)')->assertFailed();
+        $this->artisan('erp:peek ESFIDocumentTrade --columns=Code')->assertFailed();
+
+        config(['erp.host' => '127.0.0.1', 'erp.username' => 'reader']);
+        $this->artisan('erp:peek "Docs; DROP TABLE x" --columns=Code')->expectsOutputToContain('Usage')->assertFailed();
+        $this->artisan('erp:peek ESFIDocumentTrade')->expectsOutputToContain('Usage')->assertFailed();
+        $this->assertTrue(ErpLookup::identifier('ESFIDocumentTrade'));
+        $this->assertFalse(ErpLookup::identifier('a b'));
+        $this->assertFalse(ErpLookup::identifier("x'--"));
+        $this->assertFalse(ErpLookup::identifier('1abc'));
+    }
+
     public function test_only_a_single_read_only_select_is_accepted_as_the_erp_query(): void
     {
         $erp = app(ErpLookup::class);

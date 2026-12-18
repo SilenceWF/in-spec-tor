@@ -9,9 +9,10 @@
 return [
     'enabled' => (bool) env('ERP_ENABLED', false),
 
-    // sqlsrv (SQL Server), mysql, mariadb or pgsql. SQLite is only used by the tests.
-    'driver' => env('ERP_DRIVER', 'sqlsrv'),
-    'host' => env('ERP_HOST'),
+    // dblib (SQL Server through FreeTDS: sudo apt install php-sybase), sqlsrv (SQL Server with Microsoft's
+    // driver), mysql, mariadb or pgsql. SQLite is only used by the tests.
+    'driver' => env('ERP_DRIVER', 'dblib'),
+    'host' => env('ERP_HOST', env('ERP_IP')),
     'port' => env('ERP_PORT'),
     'database' => env('ERP_DATABASE'),
     'username' => env('ERP_USERNAME'),

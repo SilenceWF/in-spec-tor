@@ -22,23 +22,34 @@ Put the credentials in `.env` yourself; never paste them into chat, tickets or t
 1. **Ask the ERP owner for a read-only account** that may `SELECT` from a view returning one row per
    document with the customer, carrier and site (a view keeps the table structure out of this app).
    Allow the app server (AppServer2) to reach the database port, e.g. 1433 for SQL Server.
-2. **PHP driver on the server.** MySQL/MariaDB and PostgreSQL work out of the box
-   (`php-mysql`, `php-pgsql`). SQL Server needs Microsoft's ODBC driver and the `sqlsrv` and
-   `pdo_sqlsrv` PHP extensions (Microsoft documents the Ubuntu steps). Check with `php -m | grep -i sql`.
-3. **`.env`:**
+2. **PHP driver on the server (Ubuntu).** For SQL Server the simplest is FreeTDS, straight from Ubuntu:
+   `sudo apt install -y php-sybase freetds-bin`, then restart PHP-FPM (`sudo systemctl restart php*-fpm`) and
+   check `php -m | grep -i dblib`. (Microsoft's own `sqlsrv`/`pdo_sqlsrv` also work with
+   `ERP_DRIVER=sqlsrv`, but need their ODBC repository.) MySQL/MariaDB and PostgreSQL work out of the
+   box (`php-mysql`, `php-pgsql`).
+3. **`.env`** (quote a password that contains `#`, `$` or spaces, e.g. `ERP_PASSWORD="pa#ss"`):
    ```
    ERP_ENABLED=true
-   ERP_DRIVER=sqlsrv        # or mysql, mariadb, pgsql
-   ERP_HOST=<the ERP database address>
+   ERP_DRIVER=dblib         # SQL Server via FreeTDS; or sqlsrv, mysql, mariadb, pgsql
+   ERP_HOST=<the ERP database address>     # ERP_IP is accepted as well
    ERP_PORT=1433            # optional
    ERP_DATABASE=<database name>
    ERP_USERNAME=<read-only user>
    ERP_PASSWORD=<its password>
    # ERP_ENCODING=Windows-1253   # only if Greek text comes out garbled
    ```
-4. **`storage/app/erp.yaml`:** copy `docs/erp.example.yaml` and edit the query and the `map`.
+4. **Look around from the server** (structure only; no password is typed in the shell):
+   ```bash
+   php artisan config:clear
+   php artisan erp:discover      # connects, then lists columns, relations and read permission of the tables
+   php artisan erp:peek ESFIDocumentTrade --columns=Col1,Col2 --where=Col1 --value=94532
+   ```
+   `erp:discover` without `ERP_DATABASE` lists the databases the user can see. `erp:peek` shows up to 10
+   rows of the columns you name (names are checked against the database; the value is a bound
+   parameter), so pick columns without personal data.
+5. **`storage/app/erp.yaml`:** copy `docs/erp.example.yaml` and edit the query and the `map`.
    Readable by the web user: `sudo chgrp www-data storage/app/erp.yaml && sudo chmod 640 storage/app/erp.yaml`.
-5. `php artisan config:cache`, then test from the server:
+6. `php artisan config:cache`, then test from the server:
    ```bash
    php artisan erp:test            # settings and mapping
    php artisan erp:test 94532      # one real lookup (use a real document number)

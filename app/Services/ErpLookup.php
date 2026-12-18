@@ -6,6 +6,7 @@ use App\Forms\Definition;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use PDO;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 use Throwable;
@@ -22,6 +23,12 @@ class ErpLookup
 
     /** Words that can never appear in the lookup query (defence in depth: the account is read-only anyway). */
     private const FORBIDDEN = 'insert|update|delete|drop|alter|create|truncate|merge|exec|execute|grant|revoke|call|into|xp_\w+|sp_\w+';
+
+    /** Is there a connection to try (host, user and so on)? Does not need the mapping file. */
+    public function configured(): bool
+    {
+        return config('erp.driver') === 'sqlite' ? filled(config('erp.database')) : filled(config('erp.host')) && filled(config('erp.username'));
+    }
 
     public function enabled(): bool
     {
@@ -110,20 +117,58 @@ class ErpLookup
 
     private function query(string $sql, string $number): ?array
     {
-        $name = 'erp';
-        config(['database.connections.'.$name => $this->connection()]);
-        DB::purge($name);
+        $rows = $this->select(rtrim(trim($sql), ';'), ['document' => $number]);
+
+        return $rows ? (array) $rows[0] : null;
+    }
+
+    /**
+     * Run one read query on the ERP connection and return the rows as arrays. Callers pass fixed SQL
+     * with bound values only. $detail puts the database's own error message in the exception (for the
+     * console commands); the web never gets it.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function select(string $sql, array $bindings = [], bool $detail = false): array
+    {
         try {
-            $rows = DB::connection($name)->select(rtrim(trim($sql), ';'), ['document' => $number]);
+            if (config('erp.driver') === 'dblib') {
+                $st = $this->pdo()->prepare($sql);
+                $st->execute($bindings);
+
+                return $st->fetchAll(PDO::FETCH_ASSOC);
+            }
+            $name = 'erp';
+            config(['database.connections.'.$name => $this->connection()]);
+            DB::purge($name);
+            try {
+                return array_map(fn ($r) => (array) $r, DB::connection($name)->select($sql, $bindings));
+            } finally {
+                DB::purge($name);
+            }
         } catch (Throwable $e) {
             // The message may contain the host or the query: keep it in the log, not in the answer.
             report($e);
-            throw new RuntimeException('ERP lookup failed.');
-        } finally {
-            DB::purge($name);
+            throw new RuntimeException($detail ? $e->getMessage() : 'ERP lookup failed.');
         }
+    }
 
-        return $rows ? (array) $rows[0] : null;
+    /** SQL Server through FreeTDS (pdo_dblib): no Microsoft driver needed on Linux. */
+    private function pdo(): PDO
+    {
+        $c = config('erp');
+        $dsn = 'dblib:host='.$c['host'].($c['port'] ? ':'.$c['port'] : '').($c['database'] ? ';dbname='.$c['database'] : '').';charset='.($c['encoding'] ?: 'UTF-8');
+
+        return new PDO($dsn, (string) $c['username'], (string) $c['password'], [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_TIMEOUT => (int) $c['timeout'],
+        ]);
+    }
+
+    /** A table or column name that is safe to put in a query (letters, digits, underscore). */
+    public static function identifier(string $name): bool
+    {
+        return (bool) preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,127}$/', $name);
     }
 
     private function connection(): array
@@ -138,7 +183,7 @@ class ErpLookup
         return $base + [
             'host' => $c['host'], 'port' => $c['port'] ?: null, 'username' => $c['username'], 'password' => $c['password'],
             'charset' => $driver === 'pgsql' ? 'utf8' : 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'schema' => 'public',
-            'options' => $driver === 'sqlsrv' ? [] : [\PDO::ATTR_TIMEOUT => (int) $c['timeout']],
+            'options' => $driver === 'sqlsrv' ? [] : [PDO::ATTR_TIMEOUT => (int) $c['timeout']],
             'trust_server_certificate' => true, 'encrypt' => 'yes', 'login_timeout' => (int) $c['timeout'],
         ];
     }
