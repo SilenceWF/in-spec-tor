@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -62,6 +63,14 @@ class SystemCheck
         }
         if (config('app.debug') && app()->environment('production')) {
             $rows[] = ['key' => 'debug', 'label' => __('admin.system.debug'), 'ok' => false, 'detail' => 'APP_DEBUG=false'];
+        }
+        if (app()->environment('production')) {
+            if ($demo = User::demo()->where('is_active', true)->count()) {
+                $rows[] = ['key' => 'demo', 'label' => __('admin.system.demo_users'), 'ok' => false, 'detail' => __('admin.system.demo_users_fix', ['n' => $demo])];
+            }
+            if (config('portal.local_auth')) {
+                $rows[] = ['key' => 'local_auth', 'label' => __('admin.system.local_auth'), 'ok' => false, 'detail' => 'ENABLE_LOCAL_AUTH=false'];
+            }
         }
         $rows[] = ['key' => 'php', 'label' => 'PHP '.PHP_VERSION, 'ok' => version_compare(PHP_VERSION, '8.3.0', '>='), 'detail' => ''];
         $rows[] = ['key' => 'storage', 'label' => __('admin.system.storage'), 'ok' => is_writable(storage_path('app')), 'detail' => storage_path('app')];

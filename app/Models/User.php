@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Contracts\Translation\HasLocalePreference;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -20,6 +21,9 @@ class User extends Authenticatable implements HasLocalePreference
     public const ROLES = ['submitter', 'reviewer', 'admin'];
 
     public const THEMES = ['system', 'light', 'dark'];
+
+    /** The fictional company of the public demo pack. Its accounts must never stay active in production. */
+    public const DEMO_DOMAIN = 'helios-foods.example';
 
     protected $guarded = ['id'];
 
@@ -39,6 +43,16 @@ class User extends Authenticatable implements HasLocalePreference
     public function departments(): BelongsToMany
     {
         return $this->belongsToMany(Department::class)->withPivot('is_lead')->withTimestamps()->orderBy('sort_order');
+    }
+
+    public function isDemo(): bool
+    {
+        return str_ends_with(strtolower((string) $this->email), '@'.self::DEMO_DOMAIN);
+    }
+
+    public function scopeDemo(Builder $q): Builder
+    {
+        return $q->where('email', 'like', '%@'.self::DEMO_DOMAIN);
     }
 
     public function hasRole(string ...$roles): bool
