@@ -220,7 +220,9 @@
                                     <input id="i-{{ $k }}" x-model="doc.number" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" enterkeyhint="next" placeholder="56217"
                                         class="field field-doc" aria-label="{{ __('ui.document.number') }}" @input="doc.number = doc.number.replace(/\D/g, '')" @if (! $submission && ! $preview) autofocus @endif>
                                 </div>
-                                <p class="mt-1.5 text-sm font-semibold text-muted" x-show="doc.site" x-cloak x-text="siteName(doc.site)"></p>
+                                <div class="mt-2 flex items-center gap-2.5 rounded-xl border border-brand/30 bg-brand/10 px-3 py-2.5 text-sm" x-show="doc.site" x-cloak role="note">
+                                    {!! icon_svg('map-pin', 'size-5 shrink-0 text-brand') !!}<span>{{ __('ui.document.site_is') }} <b class="text-base" x-text="siteName(doc.site)"></b></span>
+                                </div>
                                 @if ($sites->isEmpty())<p class="mt-1.5 text-sm font-semibold text-warn">{{ __('ui.document.no_sites') }}</p>@endif
                                 <input type="hidden" name="data[{{ $k }}]" :value="data['{{ $k }}']">
                                 @if ($f['site_field'])<input type="hidden" name="data[{{ $f['site_field'] }}]" :value="data['{{ $f['site_field'] }}']">@endif

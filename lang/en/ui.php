@@ -214,6 +214,7 @@ return [
         'prefix' => 'Document type',
         'site' => 'Site code',
         'number' => 'Document number',
+        'site_is' => 'The site is:',
         'no_sites' => 'No sites are set up yet. An administrator adds them under Admin → Sites.',
     ],
 ];

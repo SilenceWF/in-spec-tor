@@ -22,7 +22,7 @@ record:
 steps:
   - name: { el: "Στοιχεία", en: "Details" }
     fields:
-      - { key: document, type: document, large: true, prefixes: [ΤΔΑ, ΔΑΠ], site_field: site, label: { el: "Παραστατικό", en: "Document" }, required: true, hint: { el: "Επιλέξτε τύπο και εγκατάσταση και πληκτρολογήστε τον αριθμό· τα υπόλοιπα στοιχεία συμπληρώνονται αυτόματα αν υπάρχει σύνδεση με το ERP.", en: "Pick the type and the site and type the number; the other details fill in automatically when the ERP is connected." } }
+      - { key: document, type: document, large: true, prefixes: [ΤΔΑ, ΔΑΠ, ΠΔΣ], site_field: site, label: { el: "Παραστατικό", en: "Document" }, required: true, hint: { el: "Επιλέξτε τύπο και εγκατάσταση και πληκτρολογήστε τον αριθμό· τα υπόλοιπα στοιχεία συμπληρώνονται αυτόματα αν υπάρχει σύνδεση με το ERP.", en: "Pick the type and the site and type the number; the other details fill in automatically when the ERP is connected." } }
       - { key: site, type: site, carry: true, label: { el: "Εγκατάσταση", en: "Site" }, required: true }
       - { key: inspected_at, type: datetime, label: { el: "Ημερομηνία / Ώρα", en: "Date / time" }, required: true }
       - { key: customer, type: text, label: { el: "Πελάτης", en: "Customer" }, required: true }

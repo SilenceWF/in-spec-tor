@@ -43,6 +43,15 @@ class DocumentRowTest extends TestCase
         $this->actingAs($this->person('submitter'))->get("/inspections/{$s->reference}")->assertOk()->assertSee('Logistics')->assertSee('ΔΑΠ-Λ01-4567');
     }
 
+    public function test_the_third_prefix_and_the_site_banner_are_there(): void
+    {
+        $this->submit(['document' => 'ΠΔΣ-Α01-777'])->assertSessionHasNoErrors();
+        $this->assertSame('ΠΔΣ-Α01-777', Submission::latest('id')->firstOrFail()->answers['document']);
+
+        $this->actingAs($this->person('submitter'))->get('/inspections/new/loading-inspection')->assertOk()
+            ->assertSee('value="ΠΔΣ"', false)->assertSee(__('ui.document.site_is'))->assertSee('x-text="siteName(doc.site)"', false);
+    }
+
     public function test_bad_document_numbers_are_refused(): void
     {
         foreach (['ΤΔΑ-Α01-12ab', 'XYZ-Α01-123', 'ΤΔΑ-Ζ99-123', 'ΤΔΑ-123', 'ΤΔΑ-Α01-', "ΤΔΑ-Α01-1' OR 1=1"] as $bad) {
