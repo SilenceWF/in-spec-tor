@@ -63,7 +63,8 @@ A text field marked `suggest: carriers` shows a dropdown while you type: the val
 Free text is always possible. With `suggest_new: true` (the vehicle field) the dropdown also offers
 **Add «text» to the list**, which shares the new value with everyone; an admin can remove typos under
 **Admin → Dropdown lists**. The inspection keeps the plain text. `php artisan erp:test` shows how many
-values each list returned.
+values each list returned. After changing a list in `erp.yaml`, clear its cache so the dropdown refreshes at once:
+`sudo -u www-data php artisan cache:forget erp:list:vehicles` (or wait 15 minutes).
 
 ## How it behaves
 

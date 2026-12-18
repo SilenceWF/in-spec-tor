@@ -33,6 +33,10 @@ lists:
     WHERE l.MemberOfList = 1
     GROUP BY p.GID, p.Code
     ORDER BY p.Code
-  # vehicles: only trucks. Fill in the table and columns found with `php artisan erp:discover --tables=ESGOConveyance`
-  # vehicles: |
-  #   SELECT c.<PlateColumn> FROM ESGOConveyance c WHERE <only trucks> ORDER BY 1
+  # vehicles: only the trucks. In Dryfo's ERP they are marked ConveyanceType = 1 (cars are 0). The plate is the Code
+  # (LicencePlate is empty), the same value a document carries in fConveyanceCode.
+  vehicles: |
+    SELECT c.Code
+    FROM ESGOConveyance c
+    WHERE c.ConveyanceType = 1 AND c.Inactive = 0
+    ORDER BY c.Code
