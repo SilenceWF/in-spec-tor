@@ -105,6 +105,14 @@
                         <label class="flex items-center gap-2 font-semibold" x-show="canHalf(field)"><input type="checkbox" x-model="field.half" class="size-4 accent-[var(--brand)]">{{ __('builder.half') }}</label>
                     </div>
 
+                    <div class="flex flex-wrap gap-x-5 gap-y-2">
+                        <label class="flex items-center gap-2 font-semibold" x-show="field.type === 'checklist'"><input type="checkbox" x-model="field.confirm_all" class="size-4 accent-[var(--brand)]">{{ __('builder.confirm_all') }}</label>
+                        <label class="flex items-center gap-2 font-semibold" x-show="field.type === 'text'"><input type="checkbox" x-model="field.large" class="size-4 accent-[var(--brand)]">{{ __('builder.large') }}</label>
+                        <label class="flex items-center gap-2 font-semibold" x-show="['text','choice','checklist','number','multi'].includes(field.type)"><input type="checkbox" x-model="field.carry" class="size-4 accent-[var(--brand)]">{{ __('builder.carry') }}</label>
+                    </div>
+                    <p class="hint -mt-2" x-show="field.type === 'checklist'">{{ __('builder.confirm_all_hint') }}</p>
+                    <p class="hint -mt-2" x-show="field.carry">{{ __('builder.carry_hint') }}</p>
+
                     {{-- Options of a choice --}}
                     <div x-show="['choice','multi'].includes(field.type)">
                         <span class="label">{{ __('builder.options') }}</span>
@@ -127,7 +135,7 @@
                         <div class="space-y-1.5">
                             <template x-for="(it, ii) in field.items" :key="it._id">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="w-6 shrink-0 text-center text-sm font-bold text-muted" x-text="ii + 1"></span>
+                                    <input x-model="it.n" class="field min-h-10 w-14 shrink-0 text-center text-sm font-bold" inputmode="numeric" maxlength="3" :placeholder="ii + 1" :aria-label="@js(__('builder.item_n'))" title="{{ __('builder.item_n') }}">
                                     <input data-item-input x-model="it.label.el" @input="itemChanged(field, it)" class="field min-h-10 min-w-0 flex-1 basis-40 text-[15px]" placeholder="{{ __('builder.item') }}" :aria-label="@js(__('builder.item')) + ' ' + (ii + 1) + ' (ΕΛ)'">
                                     <input x-model="it.label.en" @input="itemChanged(field, it)" class="field min-h-10 min-w-0 flex-1 basis-40 text-sm" placeholder="English" :aria-label="@js(__('builder.item')) + ' ' + (ii + 1) + ' (EN)'">
                                     <button type="button" class="icon-btn shrink-0" @click="moveItem(field, ii, -1)" :disabled="ii === 0" aria-label="{{ __('builder.move_up') }}">{!! icon_svg('chevron-up', 'size-4') !!}</button>
@@ -149,6 +157,7 @@
                         <div x-show="field.required_when_flagged" class="mt-2 flex flex-wrap items-center gap-2 text-sm">
                             <span>{{ __('builder.flagged_pick') }}</span>
                             <select class="field min-h-10 w-auto max-w-full flex-1 text-sm" x-model="field.required_when_flagged" aria-label="{{ __('builder.flagged_pick') }}">
+                                <option value="*" :selected="field.required_when_flagged === '*'">{{ __('builder.flagged_any') }}</option>
                                 <template x-for="src in checklistSources()" :key="src._id"><option :value="src.key" x-text="tr(src.label) || src.key" :selected="src.key === field.required_when_flagged"></option></template>
                             </select>
                         </div>

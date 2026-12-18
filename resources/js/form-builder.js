@@ -77,6 +77,7 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         d.color ??= '#0F766E';
         d.title_field ??= '';
         d.site_field ??= '';
+        d.document_field ??= '';
         d.date_field ??= '';
         d.steps = (d.steps || []).map((s) => ({
             _id: uid(),
@@ -91,7 +92,7 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         const options = (f.options || []).map((o) =>
             o && typeof o === 'object' && 'value' in o ? { _id: uid(), value: String(o.value), label: tx(o.label ?? o.value) } : { _id: uid(), value: String(typeof o === 'object' ? o.el ?? '' : o), label: tx(o) },
         );
-        const items = (f.items || []).map((i) => ({ _id: uid(), key: i.key ?? '', label: tx(i.label) }));
+        const items = (f.items || []).map((i) => ({ _id: uid(), key: i.key ?? '', label: tx(i.label), n: i.n == null ? '' : String(i.n) }));
         return {
             _id: uid(),
             key: f.key ?? '',
@@ -100,6 +101,9 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
             hint: tx(f.hint),
             required: !!f.required,
             half: !!f.half,
+            confirm_all: f.confirm_all ?? true,
+            large: !!f.large,
+            carry: !!f.carry,
             options,
             items,
             when: f.when ? { field: f.when.field ?? '', in: f.when.in ?? null, not: f.when.not ?? null } : null,
@@ -252,7 +256,7 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
             if (keys.includes(x.f.when?.field)) x.f.when = null;
             if (keys.includes(x.f.required_when_flagged)) x.f.required_when_flagged = null;
         }
-        for (const k of ['title_field', 'site_field', 'date_field']) if (keys.includes(this.d[k])) this.d[k] = '';
+        for (const k of ['title_field', 'site_field', 'document_field', 'date_field']) if (keys.includes(this.d[k])) this.d[k] = '';
     },
     setType(f, type) {
         f.type = type;
@@ -268,6 +272,8 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         if (WIDE_TYPES.includes(type)) f.half = false;
         if (['note', 'user'].includes(type)) f.required = false;
         if (!['text', 'textarea'].includes(type)) f.required_when_flagged = null;
+        if (type !== 'text') f.large = false;
+        if (!['text', 'choice', 'checklist', 'number', 'multi'].includes(type)) f.carry = false;
     },
     addOption(f) {
         const n = f.options.length + 1;
@@ -349,7 +355,8 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
     },
     toggleFlagged(f, on) {
         const sources = this.checklistSources();
-        f.required_when_flagged = on && sources.length ? sources[sources.length - 1].key : null;
+        // With several checklists the usual choice is "any of them": a deviation in either one asks for the text.
+        f.required_when_flagged = on && sources.length ? (sources.length > 1 ? '*' : sources[0].key) : null;
     },
     whenOp(f) {
         return f.when?.not ? 'not' : 'in';

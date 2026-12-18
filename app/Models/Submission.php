@@ -84,6 +84,15 @@ class Submission extends Model
         return $this->version->definition();
     }
 
+    /** The document (παραστατικό) number typed on the form, if the form has one. */
+    public function documentNumber(): ?string
+    {
+        $key = $this->version ? $this->definition()->documentField() : null;
+        $value = $key ? ($this->answers[$key] ?? null) : null;
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;

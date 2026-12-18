@@ -11,7 +11,8 @@
         foreach ($step['fields'] as $f) {
             $js[] = [
                 'key' => $f['key'], 'type' => $f['type'], 'required' => $f['required'], 'when' => $f['when'], 'flagged' => $f['required_when_flagged'],
-                'items' => count($f['items']), 'step' => $i, 'label' => loc($f['label']),
+                'items' => count($f['items']), 'itemKeys' => array_column($f['items'], 'key'), 'confirmAll' => $f['confirm_all'] ?? false,
+                'step' => $i, 'label' => loc($f['label']),
             ];
         }
     }
@@ -25,10 +26,21 @@
         'photoUrl' => $submission && ! $preview ? route('photos.store', $submission) : null,
         'submitUrl' => $submission ? route('submissions.update', $submission) : ($preview ? '#' : route('submissions.store', $form)),
         'storeUrl' => $submission ? null : ($preview ? '#' : route('submissions.store', $form)),
-        'messages' => ['missing' => __('ui.submission.missing'), 'photoFailed' => __('ui.submission.photo_failed'), 'photoNeedsDraft' => __('ui.submission.photo_needs_draft')],
+        'methods' => (array) ($answers['_meta']['methods'] ?? []), 'erpFilled' => (array) ($answers['_meta']['erp'] ?? []),
+        'documentKey' => $def->documentField(), 'erpUrl' => $preview ? null : ($erpUrl ?? null), 'erpForm' => $form->key,
+        'profileSignature' => $preview ? null : ($profileSignature ?? null),
+        'messages' => ['resetAll' => __('ui.submission.all_reset'), 'erpFound' => __('ui.erp.found'), 'erpNone' => __('ui.erp.none'), 'erpError' => __('ui.erp.error'), 'erpSearching' => __('ui.erp.searching'), 'missing' => __('ui.submission.missing'), 'photoFailed' => __('ui.submission.photo_failed'), 'photoNeedsDraft' => __('ui.submission.photo_needs_draft')],
     ];
 @endphp
 <div x-data="inspectionForm(@js($config))" class="mt-4">
+    {{-- The document (παραστατικό) number, big, next to the reference: it is what people look for. --}}
+    @if ($docKey = $def->documentField())
+        <p class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1" x-show="data['{{ $docKey }}']" @if (! $submission) x-cloak @endif>
+            @if ($submission)<span class="font-mono text-sm font-bold text-muted">{{ $submission->reference }}</span><span class="text-line">|</span>@endif
+            <span class="eyebrow">{{ loc($def->field($docKey)['label']) }}</span>
+            <span class="text-3xl font-extrabold tracking-wide sm:text-4xl" x-text="data['{{ $docKey }}']"></span>
+        </p>
+    @endif
     {{-- Progress: one segment per step; tap a segment to jump. --}}
     <div class="sticky top-0 z-20 -mx-4 border-b border-line bg-canvas/95 px-4 pb-2 pt-2 backdrop-blur sm:mx-0 sm:rounded-b-2xl sm:px-0">
         <div class="flex items-center justify-between gap-2 text-sm">
@@ -73,6 +85,7 @@
                             </div>
 
                         @elseif ($f['type'] === 'checklist')
+                            @php($master = $f['confirm_all'])
                             <div>
                                 <div class="mb-2 flex flex-wrap items-end justify-between gap-2">
                                     <p class="label !mb-0">{{ loc($f['label']) }}@if ($f['hint'])<span class="hint">{{ loc($f['hint']) }}</span>@endif</p>
@@ -81,11 +94,28 @@
                                         <span class="tag !bg-bad/15 !text-bad" x-show="flagged('{{ $k }}')" x-cloak>{{ __('ui.submission.deviation') }}: <span x-text="count('{{ $k }}', 'no')"></span></span>
                                     </p>
                                 </div>
-                                <ol class="space-y-2.5">
+                                @if ($master)
+                                    <div class="rounded-2xl border border-line bg-soft p-3.5">
+                                        <p class="font-bold">{{ __('ui.submission.all_q') }}</p>
+                                        <div class="mt-2.5 grid grid-cols-2 gap-2.5">
+                                            <button type="button" class="master-yes" :aria-pressed="method['{{ $k }}'] === 'all'" @click="setMethod('{{ $k }}', 'all')">{!! icon_svg('circle-check', 'size-5 shrink-0') !!}<span>{{ __('ui.submission.all_yes') }}</span></button>
+                                            <button type="button" class="master-no" :aria-pressed="method['{{ $k }}'] === 'items'" @click="setMethod('{{ $k }}', 'items')">{!! icon_svg('triangle-alert', 'size-5 shrink-0') !!}<span>{{ __('ui.submission.all_no') }}</span></button>
+                                        </div>
+                                        <input type="hidden" name="methods[{{ $k }}]" :value="method['{{ $k }}']">
+                                        <p class="mt-2.5 text-sm text-muted" x-show="method['{{ $k }}'] === 'items'" x-cloak>{{ __('ui.submission.all_no_hint') }}</p>
+                                    </div>
+                                    {{-- What "all compliant" confirms: the items, plainly listed. --}}
+                                    <ol class="mt-2.5 space-y-1 text-sm text-muted" x-show="method['{{ $k }}'] === 'all'" x-cloak>
+                                        @foreach ($f['items'] as $n => $item)
+                                            <li class="flex gap-2"><span class="w-6 shrink-0 text-end font-bold">{{ $item['n'] ?? $n + 1 }}.</span><span>{{ loc($item['label']) }}</span></li>
+                                        @endforeach
+                                    </ol>
+                                @endif
+                                <ol class="mt-2.5 space-y-2.5" @if ($master) x-show="method['{{ $k }}'] === 'items'" x-cloak @endif>
                                     @foreach ($f['items'] as $n => $item)
                                         <li class="check-row" :data-v="data['{{ $k }}']['{{ $item['key'] }}'] || ''">
-                                            <p class="mb-2.5 flex gap-2.5 text-[15px] leading-snug font-semibold"><span class="mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-extrabold text-muted">{{ $n + 1 }}</span><span>{{ loc($item['label']) }}</span></p>
-                                            <div class="seg" role="radiogroup" aria-label="{{ $n + 1 }}. {{ loc($item['label']) }}">
+                                            <p class="mb-2.5 flex gap-2.5 text-[15px] leading-snug font-semibold"><span class="mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-extrabold text-muted">{{ $item['n'] ?? $n + 1 }}</span><span>{{ loc($item['label']) }}</span></p>
+                                            <div class="seg" role="radiogroup" aria-label="{{ $item['n'] ?? $n + 1 }}. {{ loc($item['label']) }}">
                                                 @foreach (['yes' => 'seg-yes', 'no' => 'seg-no', 'na' => 'seg-na'] as $v => $cls)
                                                     <label class="{{ $cls }}">
                                                         <input type="radio" class="sr-only" name="data[{{ $k }}][{{ $item['key'] }}]" value="{{ $v }}" x-model="data['{{ $k }}']['{{ $item['key'] }}']">
@@ -96,6 +126,10 @@
                                         </li>
                                     @endforeach
                                 </ol>
+                                @if (! $master)<input type="hidden" name="methods[{{ $k }}]" value="items">@endif
+                                @if ($reused = ($answers['_meta']['reused'][$k] ?? null))
+                                    <p class="mt-2 flex items-center gap-1.5 text-sm font-semibold text-muted">{!! icon_svg('copy', 'size-4 shrink-0') !!}{{ __('ui.submission.reused_from', ['reference' => $reused]) }}</p>
+                                @endif
                                 @error('data.'.$k)<p class="mt-2 text-sm font-semibold text-bad">{{ $message }}</p>@enderror
                             </div>
 
@@ -129,14 +163,31 @@
                                         <button type="button" class="btn btn-sm ms-auto" @click="redo('{{ $k }}')">{{ __('ui.submission.sign_again') }}</button>
                                     </div>
                                 </template>
-                                <div x-show="!(sig['{{ $k }}'].saved && !sig['{{ $k }}'].redo)">
+                                {{-- The person's saved signature, ready to use: one tap, or draw a new one. --}}
+                                <template x-if="sig['{{ $k }}'].profile">
+                                    <div class="flex flex-wrap items-center gap-3 rounded-xl border-2 border-ok bg-white p-2">
+                                        <img :src="profileSignature" alt="{{ __('ui.profile.saved_signature') }}" class="h-24 max-w-full object-contain">
+                                        <div class="ms-auto flex flex-col items-end gap-1.5">
+                                            <span class="tag !bg-ok/15 !text-ok">{!! icon_svg('circle-check', 'size-3.5') !!}{{ __('ui.profile.using_saved') }}</span>
+                                            <button type="button" class="btn btn-sm" @click="drawInstead('{{ $k }}')">{{ __('ui.profile.draw_instead') }}</button>
+                                        </div>
+                                        <input type="hidden" name="signature_profile[{{ $k }}]" value="1">
+                                    </div>
+                                </template>
+                                <div x-show="!(sig['{{ $k }}'].saved && !sig['{{ $k }}'].redo) && !sig['{{ $k }}'].profile">
                                     <canvas x-ref="pad-{{ $k }}" class="sig-pad" aria-label="{{ loc($f['label']) }}"
                                         @pointerdown.prevent="startStroke('{{ $k }}', $event)" @pointermove.prevent="moveStroke('{{ $k }}', $event)"
                                         @pointerup="endStroke('{{ $k }}')" @pointercancel="endStroke('{{ $k }}')" @pointerleave="endStroke('{{ $k }}')"></canvas>
-                                    <div class="mt-1.5 flex items-center justify-between text-sm text-muted">
+                                    <div class="mt-1.5 flex items-center justify-between gap-2 text-sm text-muted">
                                         <span>{{ __('ui.submission.sign_here') }}</span>
-                                        <button type="button" class="btn btn-sm" @click="clearPad('{{ $k }}')">{{ __('ui.submission.clear') }}</button>
+                                        <span class="flex items-center gap-2">
+                                            <button type="button" class="btn btn-sm" x-show="profileSignature" x-cloak @click="useSaved('{{ $k }}')">{{ __('ui.profile.use_saved') }}</button>
+                                            <button type="button" class="btn btn-sm" @click="clearPad('{{ $k }}')">{{ __('ui.submission.clear') }}</button>
+                                        </span>
                                     </div>
+                                    @if (empty($profileSignature) && ! $preview)
+                                        <p class="mt-1.5 text-sm text-muted"><a href="{{ route('profile') }}" class="font-bold underline">{{ __('ui.profile.save_once') }}</a></p>
+                                    @endif
                                     <input type="hidden" name="signature_data[{{ $k }}]" :value="sig['{{ $k }}'].data">
                                 </div>
                                 @error('data.'.$k)<p class="mt-1 text-sm font-semibold text-bad">{{ $message }}</p>@enderror
@@ -179,10 +230,19 @@
                             @if ($f['type'] === 'textarea')
                                 <textarea id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" :disabled="!applies('{{ $k }}')" rows="4" maxlength="10000" class="field min-h-28 py-2.5"></textarea>
                             @else
-                                <input id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" :disabled="!applies('{{ $k }}')" class="field"
+                                <input id="i-{{ $k }}" name="data[{{ $k }}]" x-model="data['{{ $k }}']" :disabled="!applies('{{ $k }}')" @class(['field', 'field-doc' => $f['large']])
                                     type="{{ ['date' => 'date', 'datetime' => 'datetime-local'][$f['type']] ?? 'text' }}"
                                     @if ($f['type'] === 'number') inputmode="decimal" @endif
-                                    @if ($f['type'] === 'text') autocomplete="off" enterkeyhint="next" @endif maxlength="255">
+                                    @if ($f['type'] === 'text') autocomplete="off" enterkeyhint="next" @endif maxlength="255"
+                                    @if ($k === $def->documentField()) @input.debounce.700ms="lookupErp()" @blur="lookupErp()" @endif
+                                    @if ($f['large'] && ! $submission && ! $preview) autofocus @endif>
+                                @if ($k === $def->documentField() && ($erpUrl ?? null) && ! $preview)
+                                    <p class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold" x-show="erpState" x-cloak
+                                        :class="{'text-ok': erpState === 'found', 'text-muted': erpState === 'searching' || erpState === 'none', 'text-warn': erpState === 'error'}" role="status" aria-live="polite">
+                                        {!! icon_svg('database', 'size-4 shrink-0') !!}<span x-text="erpMsg"></span>
+                                    </p>
+                                    <template x-for="key in erpKeys()" :key="key"><input type="hidden" name="erp[]" :value="key"></template>
+                                @endif
                             @endif
                             @error('data.'.$k)<p class="mt-1 text-sm font-semibold text-bad">{{ $message }}</p>@enderror
                         @endif

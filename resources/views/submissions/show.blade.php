@@ -4,14 +4,23 @@
 @php
     $me = auth()->user();
     $canEdit = ! $revision && $me->can('update', $submission);
+    $docKey = $def->documentField();
+    $docNumber = $docKey ? ($answers[$docKey] ?? null) : null;
+    // Start the next document of the same vehicle from this one (vehicle details and vehicle checks come along).
+    $canNext = ! $revision && ! $submission->trashed() && ! $submission->isDraft() && $me->canCreateSubmissions()
+        && ($me->isAdmin() || $submission->submitter_id === $me->id) && $submission->form?->is_active && $submission->form?->isPublished()
+        && collect($submission->form->definition()->fields())->contains(fn ($f) => ! empty($f['carry']));
 @endphp
 <div class="mx-auto max-w-3xl">
     <a href="{{ route('submissions.index') }}" class="inline-flex min-h-9 items-center text-sm font-bold text-muted hover:text-ink">← {{ $me->seesAllSubmissions() ? __('ui.nav.submissions') : __('ui.nav.mine') }}</a>
 
     <div class="mt-1 flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-            <p class="font-mono text-sm font-bold text-muted">{{ $submission->reference }}</p>
-            <h1 class="text-2xl sm:text-4xl">{{ $submission->title ?: $def->name() }}</h1>
+            <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span class="font-mono text-sm font-bold text-muted">{{ $submission->reference }}</span>
+                @if ($docNumber)<span class="text-line">|</span><span class="eyebrow">{{ loc($def->field($docKey)['label']) }}</span><span class="text-3xl font-extrabold tracking-wide sm:text-5xl">{{ $docNumber }}</span>@endif
+            </p>
+            <h1 class="mt-1 text-2xl sm:text-4xl">{{ $submission->title ?: $def->name() }}</h1>
             @include('submissions.partials.badges', ['class' => 'mt-2'])
         </div>
     </div>
@@ -42,6 +51,7 @@
     @if (! $revision)
         <div class="mt-4 flex flex-wrap gap-2">
             @if ($canEdit)<a href="{{ route('submissions.edit', $submission) }}" class="btn-primary">{!! icon_svg('pencil', 'size-4') !!}{{ $submission->isDraft() ? __('ui.submission.continue') : __('ui.submission.edit') }}</a>@endif
+            @if ($canNext)<form method="POST" action="{{ route('submissions.next', $submission) }}" class="w-full sm:w-auto">@csrf<button class="btn w-full !whitespace-normal !py-2 text-center leading-tight">{!! icon_svg('copy-plus', 'size-4 shrink-0') !!}{{ __('ui.submission.next_document') }}</button></form>@endif
             @can('export', $submission)<a href="{{ route('submissions.pdf', $submission) }}" class="btn">{!! icon_svg('file-down', 'size-4') !!}PDF</a>@endcan
             @can('lock', $submission)
                 @if (! $submission->trashed() && ! $submission->isDraft())
@@ -83,12 +93,14 @@
                     @elseif ($f['type'] === 'checklist')
                         <div class="p-4">
                             <p class="mb-2 flex flex-wrap items-center gap-2 font-bold">{{ loc($f['label']) }}
-                                @if ($def->isFlagged($f, $answers))<span class="tag bg-bad/15 text-bad">{{ __('ui.submission.deviation') }}</span>@endif</p>
+                                @if ($def->isFlagged($f, $answers))<span class="tag bg-bad/15 text-bad">{{ __('ui.submission.deviation') }}</span>@endif
+                                @if ($m = ($answers['_meta']['methods'][$k] ?? null))<span class="tag bg-soft text-muted">{{ __('ui.submission.method_'.$m) }}</span>@endif
+                                @if ($reused = ($answers['_meta']['reused'][$k] ?? null))<span class="tag bg-soft text-muted">{{ __('ui.submission.reused_from', ['reference' => $reused]) }}</span>@endif</p>
                             <ol class="divide-y divide-line">
                                 @foreach ($f['items'] as $n => $item)
                                     @php($v = $answers[$k][$item['key']] ?? null)
                                     <li class="flex items-start gap-3 py-2.5">
-                                        <span class="mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-extrabold text-muted">{{ $n + 1 }}</span>
+                                        <span class="mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-extrabold text-muted">{{ $item['n'] ?? $n + 1 }}</span>
                                         <span class="flex-1 text-[15px] leading-snug">{{ loc($item['label']) }}</span>
                                         <span class="tag shrink-0 {{ ['yes' => 'bg-ok/15 text-ok', 'no' => 'bg-bad text-white', 'na' => 'bg-soft text-muted'][$v] ?? 'bg-soft text-muted' }}">{{ \App\Forms\Definition::checkLabel($v) }}</span>
                                     </li>
@@ -120,6 +132,7 @@
                             <p class="mb-2 font-bold">{{ loc($f['label']) }}</p>
                             @if (! empty($answers[$k]) && ($att = $submission->attachments->firstWhere('id', $answers[$k])))
                                 <img src="{{ route('attachments.show', $att) }}" alt="{{ loc($f['label']) }}" class="h-24 max-w-full rounded-lg border border-line bg-white object-contain p-1">
+                                @if ($src = ($answers['_meta']['signatures'][$k] ?? null))<p class="mt-1.5 text-xs text-muted">{{ __('ui.submission.sig_'.$src) }}</p>@endif
                             @else<p class="text-muted">—</p>@endif
                         </div>
                     @else
@@ -153,7 +166,7 @@
                                 @if ($r->status === 'locked' && $loop->first)
                                     {{ __('ui.submission.statuses.locked') }}
                                 @elseif ($r->changed)
-                                    {{ collect($r->changed)->map(fn ($k) => ($f = $def->field($k)) ? loc($f['label']) : $k)->implode(', ') }}
+                                    {{ collect($r->changed)->map(fn ($k) => $k === '_meta' ? __('ui.submission.meta_changed') : (($f = $def->field($k)) ? loc($f['label']) : $k))->implode(', ') }}
                                 @endif
                             </span>
                         </a>

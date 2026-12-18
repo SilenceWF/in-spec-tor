@@ -36,7 +36,7 @@ class ExportTest extends TestCase
     public function test_the_dashboard_renders_with_data(): void
     {
         $this->submitted('submitter');
-        $this->submitted('operator', ['checks' => array_replace($this->answers()['checks'], ['c03' => 'no']), 'deviations' => 'Insects seen']);
+        $this->submitted('operator', ['load_checks' => array_replace($this->answers()['load_checks'], ['c03' => 'no']), 'deviations' => 'Insects seen']);
         $this->actingAs($this->person('admin'))->get('/admin')->assertOk()->assertSee('50');
     }
 }

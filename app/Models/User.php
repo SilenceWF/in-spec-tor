@@ -31,6 +31,7 @@ class User extends Authenticatable implements HasLocalePreference
             'password' => 'hashed',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'signature_saved_at' => 'datetime',
             'deactivated_by_sync_at' => 'datetime',
         ];
     }

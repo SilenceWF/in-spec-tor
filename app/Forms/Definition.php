@@ -43,6 +43,12 @@ class Definition
         return $this->d['site_field'] ?? null;
     }
 
+    /** The field holding the document (παραστατικό) number, shown big beside the reference. */
+    public function documentField(): ?string
+    {
+        return $this->d['document_field'] ?? null;
+    }
+
     public function dateField(): ?string
     {
         return $this->d['date_field'] ?? null;
@@ -117,6 +123,9 @@ class Definition
             return true;
         }
         $source = $field['required_when_flagged'] ?? null;
+        if ($source === Schema::ANY_CHECKLIST) {
+            return $this->hasDeviation($data);
+        }
 
         return $source && ($c = $this->field($source)) && $this->isFlagged($c, $data);
     }

@@ -32,6 +32,7 @@
 <table class="top"><tr>
     <td>@if ($logo)<img src="{{ $logo }}" style="height: 11mm; float: left; margin-right: 4mm;">@endif<h1>{{ $def->recordTitle() }}</h1><span class="muted">{{ setting('company.legal_name', setting('company.name')) }}</span></td>
     <td style="text-align: right;"><strong style="font-size: 12pt;">{{ $submission->reference }}</strong><br>
+        @if (($docKey = $def->documentField()) && ! empty($answers[$docKey]))<span class="muted" style="font-size: 7pt;">{{ upper(loc($def->field($docKey)['label'])) }}</span><br><strong style="font-size: 20pt; letter-spacing: 0.5pt;">{{ $answers[$docKey] }}</strong><br>@endif
         <span class="muted">{{ __('ui.submission.statuses.'.$submission->status) }}@if ($submission->has_deviation) · {{ upper(__('ui.submission.deviation')) }}@endif</span></td>
 </tr></table>
 
@@ -57,11 +58,14 @@
                 <tbody>
                 @foreach ($f['items'] as $n => $item)
                     @php($v = $answers[$k][$item['key']] ?? null)
-                    <tr class="{{ $v === 'no' ? 'no' : '' }}"><td class="c">{{ $n + 1 }}</td><td>{{ loc($item['label']) }}</td>
+                    <tr class="{{ $v === 'no' ? 'no' : '' }}"><td class="c">{{ $item['n'] ?? $n + 1 }}</td><td>{{ loc($item['label']) }}</td>
                         @foreach (['yes', 'no', 'na'] as $opt)<td class="c mark">{{ $v === $opt ? 'X' : '' }}</td>@endforeach</tr>
                 @endforeach
                 </tbody>
             </table>
+            @if ($m = ($answers['_meta']['methods'][$k] ?? null))
+                <div class="note" style="margin: -2mm 0 3mm">{{ __('ui.submission.method_'.$m) }}@if ($reused = ($answers['_meta']['reused'][$k] ?? null)) · {{ __('ui.submission.reused_from', ['reference' => $reused]) }}@endif</div>
+            @endif
         @elseif ($f['type'] === 'textarea')
             <table class="grid" style="margin-bottom: 3mm"><tr><td class="k">{{ loc($f['label']) }}</td></tr><tr><td class="box" style="border: 0; padding: 2mm; border-top: 0.25mm solid #444; min-height: 12mm; white-space: pre-line;">{{ $def->display($f, $answers[$k] ?? null) }}</td></tr></table>
         @elseif ($f['type'] === 'photos')
@@ -72,7 +76,8 @@
             @endif
         @elseif ($f['type'] === 'signature')
             <table class="grid" style="margin-top: 3mm"><tr><td class="k" style="width: 40mm">{{ loc($f['label']) }}</td>
-                <td style="height: 18mm">@if (isset($signatures[$k]))<img src="{{ $signatures[$k]['uri'] }}" style="height: 15mm">@endif</td></tr></table>
+                <td style="height: 18mm">@if (isset($signatures[$k]))<img src="{{ $signatures[$k]['uri'] }}" style="height: 15mm">@endif
+                @if ($src = ($answers['_meta']['signatures'][$k] ?? null))<br><span class="muted" style="font-size: 6.5pt">{{ __('ui.submission.sig_'.$src) }}</span>@endif</td></tr></table>
         @elseif ($f['type'] === 'note')
             <div class="note">{{ loc($f['hint']) ?: loc($f['label']) }}</div>
         @endif

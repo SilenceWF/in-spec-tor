@@ -20,13 +20,13 @@ class SubmissionRulesTest extends TestCase
     public function test_a_no_answer_makes_the_deviation_text_required_on_the_server(): void
     {
         $me = $this->person('submitter');
-        $checks = $this->answers()['checks'];
+        $checks = $this->answers()['load_checks'];
         $checks['c05'] = 'no';
 
-        $this->actingAs($me)->post('/inspections/new/loading-inspection', $this->payload(['checks' => $checks]))->assertSessionHasErrors('data.deviations');
+        $this->actingAs($me)->post('/inspections/new/loading-inspection', $this->payload(['load_checks' => $checks]))->assertSessionHasErrors('data.deviations');
         $this->assertSame(0, Submission::count());
 
-        $this->actingAs($me)->post('/inspections/new/loading-inspection', $this->payload(['checks' => $checks, 'deviations' => 'Pallet 5 damaged']))->assertSessionHasNoErrors();
+        $this->actingAs($me)->post('/inspections/new/loading-inspection', $this->payload(['load_checks' => $checks, 'deviations' => 'Pallet 5 damaged']))->assertSessionHasNoErrors();
         $s = Submission::firstOrFail();
         $this->assertTrue($s->has_deviation);
         $this->assertSame('Pallet 5 damaged', $s->answers['deviations']);
@@ -35,9 +35,9 @@ class SubmissionRulesTest extends TestCase
     public function test_all_checks_must_be_answered_and_the_signature_is_required(): void
     {
         $me = $this->person('submitter');
-        $checks = $this->answers()['checks'];
+        $checks = $this->answers()['vehicle_checks'];
         unset($checks['c11']);
-        $this->actingAs($me)->post('/inspections/new/loading-inspection', $this->payload(['checks' => $checks]))->assertSessionHasErrors('data.checks');
+        $this->actingAs($me)->post('/inspections/new/loading-inspection', $this->payload(['vehicle_checks' => $checks]))->assertSessionHasErrors('data.vehicle_checks');
 
         $payload = $this->payload();
         unset($payload['signature_data']);
@@ -47,9 +47,9 @@ class SubmissionRulesTest extends TestCase
 
     public function test_a_check_value_outside_yes_no_na_is_rejected(): void
     {
-        $checks = $this->answers()['checks'];
+        $checks = $this->answers()['vehicle_checks'];
         $checks['c01'] = 'maybe';
-        $this->actingAs($this->person('submitter'))->post('/inspections/new/loading-inspection', $this->payload(['checks' => $checks]))->assertSessionHasErrors('data.checks');
+        $this->actingAs($this->person('submitter'))->post('/inspections/new/loading-inspection', $this->payload(['vehicle_checks' => $checks]))->assertSessionHasErrors('data.vehicle_checks');
     }
 
     public function test_drafts_need_nothing_and_do_not_count_as_submitted(): void

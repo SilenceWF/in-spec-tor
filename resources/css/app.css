@@ -354,6 +354,35 @@
     }
 }
 
+/* The one question that opens a checklist: "is everything compliant?" */
+@utility master-btn {
+    @apply flex min-h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface px-3 text-center text-[15px] leading-tight font-extrabold text-muted transition select-none;
+    &:active {
+        transform: scale(0.98);
+    }
+}
+@utility master-yes {
+    @apply master-btn;
+    &[aria-pressed='true'] {
+        background: var(--ok);
+        border-color: var(--ok);
+        color: #fff;
+    }
+}
+@utility master-no {
+    @apply master-btn;
+    &[aria-pressed='true'] {
+        background: var(--bad);
+        border-color: var(--bad);
+        color: #fff;
+    }
+}
+
+/* The document (παραστατικό) number: big, because it is what people look for. */
+@utility field-doc {
+    @apply min-h-16 text-2xl font-extrabold tracking-wide;
+}
+
 /* Signature pad. */
 .sig-pad {
     touch-action: none;

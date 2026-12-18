@@ -29,6 +29,22 @@ Greek: [README.el.md](README.el.md) · Licence: [Apache-2.0](LICENSE)
 - **A deviation** (any **No** answer) forces the deviations text, flags the inspection in lists,
   filters, the dashboard and exports, and is enforced on the server.
 
+## Faster inspections
+
+- **One tap per section:** each checklist starts with *"is everything compliant?"*. **ΝΑΙ – all
+  compliant** records every item at once; **ΟΧΙ** opens the items (preset to ΝΑΙ) for the exceptions.
+  The record keeps whether a section was confirmed at once or item by item. A tampered request can
+  never turn a **No** into a **Yes**.
+- **Sections for different people:** the demo form splits *Vehicle & sealing* (items 1, 2, 11, done by
+  the people who load) from *Load & pallets* (3 to 10). **Add another document to this vehicle**
+  starts the next inspection with the vehicle details and vehicle checks already in (marked as
+  carried over).
+- **Document number** (παραστατικό) shown big beside the reference in the form, lists, detail page and PDF.
+- **Saved signature:** draw or upload it once under **My signature** and sign with one tap; every
+  record keeps its own copy and says it was signed with the saved signature.
+- **ERP lookup (optional, read-only):** type the document number and the customer, carrier and site
+  fill in from the ERP. See [docs/ERP.md](docs/ERP.md).
+
 ## Made for phones
 
 Bottom tab bar, one step per screen with a progress bar, 48 px **ΝΑΙ / ΟΧΙ / Δ/Ε** buttons, native

@@ -29,7 +29,9 @@ class Submissions
      * Save a form's answers: as a draft (nothing is required, unusable values are dropped) or for
      * real (everything is checked and problems are reported). Creates the submission when
      * $submission is null. Photos are uploaded one by one with attachPhoto(); a drawn signature
-     * arrives in $input['__signatures'][field].
+     * arrives in $input['__signatures'][field], or the signer's saved signature is requested with
+     * $input['__signature_profile'][field]. How each checklist was answered ("all compliant" in one
+     * tap, or item by item) arrives in $input['__methods'][field] and is kept in answers._meta.
      *
      * @throws ValidationException
      */
@@ -40,7 +42,7 @@ class Submissions
         $existing = (array) ($submission?->answers ?? []);
         $inspector = $submission?->submitter ?? $actor;
 
-        [$answers, $signatures, $errors] = $this->clean($def, $input, $existing, $final, $inspector, $submission);
+        [$answers, $signatures, $errors] = $this->clean($def, $input, $existing, $final, $inspector, $submission, $actor);
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
@@ -104,8 +106,12 @@ class Submissions
      * Check the answers on the server: required fields, conditions, types, options and the
      * checklist. Returns [answers, new signatures by field key (PNG bytes), errors by "data.key"].
      */
-    public function clean(Definition $def, array $input, array $existing, bool $final, User $inspector, ?Submission $submission = null): array
+    public function clean(Definition $def, array $input, array $existing, bool $final, User $inspector, ?Submission $submission = null, ?User $actor = null): array
     {
+        $actor ??= $inspector;
+        // How the answers were given: kept with the record so QA can see it (never shown as an answer).
+        $meta = ['methods' => [], 'signatures' => [], 'reused' => [], 'erp' => []];
+        $oldMeta = (array) ($existing['_meta'] ?? []);
         $data = [];
         $errors = [];
         $signatures = [];
@@ -142,11 +148,24 @@ class Submissions
                             $values[$item['key']] = $v;
                         }
                     }
+                    // "Everything compliant" in one tap. Only honoured when nothing was marked otherwise,
+                    // so a tampered request can never turn a ΟΧΙ into a ΝΑΙ.
+                    if ($f['confirm_all'] && ($input['__methods'][$key] ?? null) === 'all' && ! array_diff($values, ['yes'])) {
+                        $values = array_fill_keys(array_column($f['items'], 'key'), 'yes');
+                        $meta['methods'][$key] = 'all';
+                    } elseif ($values) {
+                        $meta['methods'][$key] = 'items';
+                    }
                     if ($final && count($values) < count($f['items'])) {
                         $errors["data.$key"] = __('forms.errors.checklist', ['field' => $label, 'missing' => count($f['items']) - count($values)]);
                     }
                     if ($values) {
                         $data[$key] = $values;
+                        // A section carried over from an earlier document keeps its note until it is answered differently.
+                        if (isset($oldMeta['reused'][$key]) && $values == ($existing[$key] ?? null)) {
+                            $meta['reused'][$key] = $oldMeta['reused'][$key];
+                            $meta['methods'][$key] = $oldMeta['methods'][$key] ?? $meta['methods'][$key] ?? 'items';
+                        }
                     }
 
                     break;
@@ -175,9 +194,22 @@ class Submissions
                             $fail('signature');
                         } else {
                             $signatures[$key] = $png;
+                            $meta['signatures'][$key] = 'drawn';
+                        }
+                    } elseif (! empty($input['__signature_profile'][$key])) {
+                        // The signer's own saved signature, applied on purpose (one tap). Never somebody else's.
+                        $png = $actor->id === $inspector->id ? app(UserSignature::class)->bytes($actor) : null;
+                        if ($png === null) {
+                            $fail('signature');
+                        } else {
+                            $signatures[$key] = $png;
+                            $meta['signatures'][$key] = 'profile';
                         }
                     } elseif (isset($existing[$key]) && in_array((int) $existing[$key], $ownSignatures, true)) {
                         $data[$key] = (int) $existing[$key];
+                        if (isset($oldMeta['signatures'][$key])) {
+                            $meta['signatures'][$key] = $oldMeta['signatures'][$key];
+                        }
                     } elseif ($required) {
                         $fail('required');
                     }
@@ -219,6 +251,16 @@ class Submissions
                         default => $value,
                     };
             }
+        }
+
+        // Fields filled in from the ERP and left as they were (informational: who typed what).
+        $erp = array_values(array_unique(array_filter(array_map('strval', (array) ($input['__erp'] ?? [])), fn ($k) => isset($data[$k]) && in_array($def->field($k)['type'] ?? '', ['text', 'choice'], true))));
+        if ($erp) {
+            $meta['erp'] = $erp;
+        }
+        $meta = array_filter($meta);
+        if ($meta) {
+            $data['_meta'] = $meta;
         }
 
         return [$data, $signatures, $errors];
@@ -266,6 +308,46 @@ class Submissions
     public static function fold(string $text): string
     {
         return Str::lower(Str::ascii($text));
+    }
+
+    /**
+     * "Add another document to this vehicle": a new draft that already holds what does not change
+     * from one document to the next (the fields the form marks with carry: true, usually the
+     * vehicle, the carrier, the site and the vehicle checks). A carried checklist keeps a note
+     * saying where it came from until it is answered differently.
+     */
+    public function startNext(Submission $source, User $actor): Submission
+    {
+        $form = $source->form;
+        $def = $form->definition();
+        $from = (array) $source->answers;
+        $answers = [];
+        $meta = ['methods' => [], 'reused' => []];
+        foreach ($def->fields() as $key => $f) {
+            if (empty($f['carry']) || ! isset($from[$key]) || ! in_array($f['type'], ['text', 'choice', 'checklist', 'number', 'multi'], true)) {
+                continue;
+            }
+            $answers[$key] = $from[$key];
+            if ($f['type'] === 'checklist') {
+                $meta['methods'][$key] = $from['_meta']['methods'][$key] ?? 'items';
+                $meta['reused'][$key] = $source->reference;
+            }
+        }
+        if (array_filter($meta)) {
+            $answers['_meta'] = array_filter($meta);
+        }
+
+        $draft = Submission::create([
+            'reference' => $form->nextNumber(),
+            'form_id' => $form->id,
+            'form_version_id' => $form->current_version_id,
+            'submitter_id' => $actor->id,
+            'answers' => $answers,
+            'status' => Submission::DRAFT,
+        ] + $this->derived($def, $answers, $actor));
+        Audit::log('submission.draft_created', $draft, ['reference' => $draft->reference, 'from' => $source->reference], $actor);
+
+        return $draft;
     }
 
     /** Close a submission: its inspector can no longer edit it. $reason is "admin" (by hand) or "review". */

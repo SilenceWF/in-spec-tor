@@ -5,7 +5,9 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\DraftController;
+use App\Http\Controllers\ErpController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SubmissionAdminController;
@@ -50,6 +52,16 @@ Route::middleware('auth')->group(function () {
         Route::put('/inspections/{submission}', [SubmissionController::class, 'update'])->name('submissions.update');
         Route::put('/inspections/{submission}/draft', [DraftController::class, 'update'])->name('drafts.update');
         Route::post('/inspections/{submission}/photos', [AttachmentController::class, 'store'])->name('photos.store');
+        Route::post('/inspections/{submission}/next', [SubmissionController::class, 'next'])->name('submissions.next');
+
+        // My profile: the saved signature (drawn or uploaded once, used with one tap).
+        Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
+        Route::get('/profile/signature', [ProfileController::class, 'image'])->name('profile.signature');
+        Route::post('/profile/signature', [ProfileController::class, 'store'])->name('profile.signature.store');
+        Route::delete('/profile/signature', [ProfileController::class, 'destroy'])->name('profile.signature.destroy');
+
+        // Look a document number up in the ERP (read-only) to fill in the form.
+        Route::get('/erp/document', [ErpController::class, 'document'])->middleware('throttle:40,1')->name('erp.document');
     });
 
     Route::get('/inspections/{submission}', [SubmissionController::class, 'show'])->withTrashed()->name('submissions.show');

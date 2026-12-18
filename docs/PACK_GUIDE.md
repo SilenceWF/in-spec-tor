@@ -123,6 +123,7 @@ numbering: "INS-{YYYY}-{####}"       # reference numbers; the counter restarts e
 color: "#0F766E"                     # optional accent
 title_field: vehicle                 # field shown as the record title in lists
 site_field: site                     # optional: choice/text field used for the site filter and dashboard
+document_field: document             # optional: text field with the document number, shown big beside the reference
 date_field: inspected_at             # optional: date or datetime field used as the inspection date
 record:                              # optional, printed on the PDF
   title: { el: "…", en: "…" }
@@ -147,9 +148,24 @@ steps:                               # one screen each on the phone
 
 Field options: `key` (lowercase, required), `label` (required), `hint`, `required`, `half` (half width on
 wide screens), `when: { field: …, in: [...] }` or `not: [...]` (show only if an earlier choice field has
-these values) and `required_when_flagged: <checklist key>`.
+these values), `required_when_flagged: <checklist key>` (or `"*"` for any checklist), and:
 
-`required_when_flagged` makes a text field mandatory whenever any item of that checklist is answered
+* `large: true` (text): shown big, meant for the document number;
+* `carry: true` (text, choice, number, multi, checklist): copied into the next document of the same
+  vehicle by **Add another document to this vehicle**;
+* `confirm_all: false` (checklist): by default a checklist starts with one question, *"is everything
+  compliant?"* (**ΝΑΙ – all compliant** / **ΟΧΙ – something is not**). One tap records every item as
+  ΝΑΙ; **ΟΧΙ** opens the items, preset to ΝΑΙ, for the exceptions. Set `false` to ask item by item;
+* checklist items may carry `n: 11`, the number printed on the paper form, so a section can hold
+  items 1, 2 and 11 and another items 3 to 10.
+
+A checklist per section (for example *Vehicle & sealing* for the people who load, *Load & pallets* for the
+inspector) is simply two `checklist` fields in two steps; the demo form shows it. How each checklist
+was answered (all at once, or item by item), where a section was carried over from, and whether the
+signature was drawn or the saved one from the profile is kept with the record and shown to reviewers.
+
+`required_when_flagged` makes a text field mandatory whenever any item of that checklist (with `"*"`: of any
+checklist) is answered
 **No**. It is checked on the server, not just on the phone. A submission with at least one **No** is
 flagged as a *deviation* in lists, filters, the dashboard and exports.
 

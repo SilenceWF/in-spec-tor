@@ -7,7 +7,9 @@ use App\Models\Form;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\ErpLookup;
 use App\Services\Submissions;
+use App\Services\UserSignature;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -51,6 +53,19 @@ class SubmissionController extends Controller
         return $final
             ? redirect()->route('submissions.show', $submission)->with('status', __('ui.submission.submitted', ['reference' => $submission->reference]))
             : redirect()->route('submissions.edit', $submission)->with('status', __('ui.submission.draft_saved'));
+    }
+
+    /** "Add another document to this vehicle": a new draft with the vehicle details and vehicle checks already in. */
+    public function next(Request $request, Submission $submission)
+    {
+        $this->authorize('view', $submission);
+        $this->authorize('create', Submission::class);
+        abort_if($submission->isDraft() || $submission->trashed(), 404);
+        abort_unless($submission->form->is_active && $submission->form->isPublished(), 404);
+
+        $draft = $this->submissions->startNext($submission, $request->user());
+
+        return redirect()->route('submissions.edit', $draft)->with('status', __('ui.submission.next_started', ['reference' => $submission->reference]));
     }
 
     public function show(Request $request, Submission $submission)
@@ -155,13 +170,17 @@ class SubmissionController extends Controller
     private function input(Request $request): array
     {
         $request->validate([
-            'data' => 'array', 'photos' => 'array', 'signature_data' => 'array',
+            'data' => 'array', 'photos' => 'array', 'signature_data' => 'array', 'signature_profile' => 'array',
+            'methods' => 'array', 'erp' => 'array',
             'action' => 'nullable|in:draft,submit',
         ]);
 
         return (array) $request->input('data', []) + [
             '__photos' => (array) $request->input('photos', []),
             '__signatures' => (array) $request->input('signature_data', []),
+            '__signature_profile' => (array) $request->input('signature_profile', []),
+            '__methods' => (array) $request->input('methods', []),
+            '__erp' => (array) $request->input('erp', []),
         ];
     }
 
@@ -215,9 +234,13 @@ class SubmissionController extends Controller
             $answers[$key] = $answers[$key] ?? $user->name;
         }
         $answers = array_replace($answers, old('data', []));
+        // The signer's saved signature is offered only to the person the record belongs to.
+        $signer = ! $submission || $submission->submitter_id === $user->id;
 
         return [
             'form' => $form, 'def' => $def, 'submission' => $submission, 'answers' => $answers,
+            'profileSignature' => $signer && $def->fieldsOfType('signature') ? app(UserSignature::class)->dataUri($user) : null,
+            'erpUrl' => $def->documentField() && app(ErpLookup::class)->enabled() ? route('erp.document') : null,
             'photos' => $submission ? $this->photoList($submission, $answers) : [],
             'signatures' => $submission ? $this->signatures($submission, $answers) : [],
         ];

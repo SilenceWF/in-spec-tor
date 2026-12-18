@@ -40,14 +40,12 @@ abstract class TestCase extends BaseTestCase
     /** A complete, valid set of answers for the demo loading inspection. */
     protected function answers(array $override = []): array
     {
-        $checks = [];
-        foreach (range(1, 11) as $n) {
-            $checks['c'.str_pad((string) $n, 2, '0', STR_PAD_LEFT)] = 'yes';
-        }
+        $vehicle = array_fill_keys(['c01', 'c02', 'c11'], 'yes');
+        $load = array_fill_keys(['c03', 'c04', 'c05', 'c06', 'c07', 'c08', 'c09', 'c10'], 'yes');
 
         return array_replace([
             'inspected_at' => '2026-03-02T08:30', 'customer' => 'Alpha Retail', 'document' => 'DOC-1', 'site' => 'warehouse',
-            'carrier' => 'Trans-Hellas', 'vehicle' => 'ΥΝΑ-1234', 'checks' => $checks, 'deviations' => '',
+            'carrier' => 'Trans-Hellas', 'vehicle' => 'ΥΝΑ-1234', 'vehicle_checks' => $vehicle, 'load_checks' => $load, 'deviations' => '',
         ], $override);
     }
 

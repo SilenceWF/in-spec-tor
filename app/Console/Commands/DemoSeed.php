@@ -34,15 +34,18 @@ class DemoSeed extends Command
         }
 
         $signature = $this->signature();
-        $items = array_column($form->definition()->field('checks')['items'], 'key');
+        $def = $form->definition();
+        $vehicleItems = array_column($def->field('vehicle_checks')['items'], 'key');
+        $loadItems = array_column($def->field('load_checks')['items'], 'key');
         $made = 0;
         for ($i = 0; $i < 14; $i++) {
             $person = $people[$i % $people->count()];
-            $checks = array_fill_keys($items, 'yes');
-            $checks[$items[2]] = $i % 4 === 0 ? 'na' : 'yes';
+            $vehicle = array_fill_keys($vehicleItems, 'yes');
+            $load = array_fill_keys($loadItems, 'yes');
+            $load[$loadItems[2]] = $i % 4 === 0 ? 'na' : 'yes';
             $deviation = $i % 5 === 3;
             if ($deviation) {
-                $checks[$items[$i % 11]] = 'no';
+                $load[$loadItems[$i % count($loadItems)]] = 'no';
             }
             $input = [
                 'inspected_at' => now()->subDays(13 - $i)->setTime(7 + $i % 9, 15 * ($i % 4))->format('Y-m-d\TH:i'),
@@ -51,7 +54,10 @@ class DemoSeed extends Command
                 'site' => $i % 3 === 0 ? 'logistics' : 'warehouse',
                 'carrier' => self::CARRIERS[$i % count(self::CARRIERS)],
                 'vehicle' => ['ΥΝΑ-', 'ΙΚΒ-', 'ΖΗΤ-', 'ΒΜΧ-'][$i % 4].(1000 + $i * 37),
-                'checks' => $checks,
+                'vehicle_checks' => $vehicle,
+                'load_checks' => $load,
+                // Most inspections are confirmed in one tap; the ones with a deviation were answered item by item.
+                '__methods' => ['vehicle_checks' => 'all', 'load_checks' => $deviation ? 'items' : 'all'],
                 'deviations' => $deviation ? 'Affected pallets held in the quarantine bay; QA/QC informed.' : '',
                 '__signatures' => ['signature' => $signature],
             ];

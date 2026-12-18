@@ -161,4 +161,13 @@ return [
     'confirm_discard' => 'Discard all unpublished changes?',
     'confirm_step' => 'This step has fields. Remove it with its fields?',
     'confirm_field_used' => 'Other fields depend on this one (:n). Their conditions will be removed. Continue?',
+    'document_field' => 'Document number field',
+    'document_field_hint' => 'Shown big beside the reference, and looked up in the ERP when that is connected.',
+    'confirm_all' => 'Start with one question: “is everything compliant?”',
+    'confirm_all_hint' => 'One tap confirms every item as Yes; “No” opens the items to mark the exceptions.',
+    'large' => 'Show big (for the document number)',
+    'carry' => 'Carry over to the next document of the same vehicle',
+    'carry_hint' => 'Used by “Add another document to this vehicle”.',
+    'item_n' => 'Number printed on the paper form',
+    'flagged_any' => 'Any checklist',
 ];

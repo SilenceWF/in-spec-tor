@@ -30,10 +30,14 @@ class DraftController extends Controller
 
     private function input(Request $request): array
     {
-        $request->validate(['data' => 'array', 'photos' => 'array']);
+        $request->validate(['data' => 'array', 'photos' => 'array', 'methods' => 'array', 'erp' => 'array']);
 
         // A signature is only saved with the form itself, never by autosave.
-        return (array) $request->input('data', []) + ['__photos' => (array) $request->input('photos', [])];
+        return (array) $request->input('data', []) + [
+            '__photos' => (array) $request->input('photos', []),
+            '__methods' => (array) $request->input('methods', []),
+            '__erp' => (array) $request->input('erp', []),
+        ];
     }
 
     private function respond(Submission $submission)

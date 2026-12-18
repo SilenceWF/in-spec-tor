@@ -33,6 +33,12 @@ export default (cfg) => ({
     missing: [],
     photos: {},
     sig: {},
+    method: {}, // per checklist: '' (not answered yet), 'all' (everything compliant, one tap) or 'items' (item by item)
+    profileSignature: cfg.profileSignature || null,
+    erpState: '', // '', 'searching', 'found', 'none', 'error'
+    erpMsg: '',
+    erpLast: '',
+    erpFilled: {},
     busy: false,
     submitting: false,
     dirty: false,
@@ -61,13 +67,16 @@ export default (cfg) => ({
             let v = (local && local.data && local.data[f.key] !== undefined ? local.data : start)[f.key];
             if (f.type === 'checklist') {
                 v = { ...(v && typeof v === 'object' ? v : {}) };
+                const saved = (local && local.methods && local.methods[f.key]) || cfg.methods[f.key];
+                this.method[f.key] = !f.confirmAll ? 'items' : saved || (Object.keys(v).length ? 'items' : '');
             } else if (f.type === 'multi') {
                 v = Array.isArray(v) ? v : [];
             } else if (f.type === 'photos') {
                 this.photos[f.key] = [...(cfg.photos[f.key] || [])];
                 continue;
             } else if (f.type === 'signature') {
-                this.sig[f.key] = { saved: cfg.signatures[f.key] || null, data: '', drawing: false, redo: false };
+                // A saved signature on the profile is ready to use: it is applied when the form is sent.
+                this.sig[f.key] = { saved: cfg.signatures[f.key] || null, data: '', drawing: false, redo: false, profile: !cfg.signatures[f.key] && !!cfg.profileSignature };
                 continue;
             } else {
                 v = v ?? '';
@@ -81,8 +90,11 @@ export default (cfg) => ({
             this.data[f.key] = v;
         }
         this.restored = !!local && !!local.data;
-        // The signature of the signed-in person's last submission is never reused: it is drawn each time.
+        // Fields filled from the ERP and not touched since (kept for the record).
+        for (const k of cfg.erpFilled || []) if (this.data[k]) this.erpFilled[k] = this.data[k];
+        if (cfg.reference && cfg.documentKey) this.erpLast = String(this.data[cfg.documentKey] || '').trim();
         this.$watch('data', () => this.changed(), { deep: true });
+        this.$watch('method', () => this.changed(), { deep: true });
         this.$watch('step', () => this.$nextTick(() => this.fitPads()));
         window.addEventListener('beforeunload', (e) => {
             if (this.dirty && !this.submitting && !cfg.preview) {
@@ -123,7 +135,7 @@ export default (cfg) => ({
         const v = this.data[f.key];
         if (f.type === 'checklist') return this.answered(f.key) < f.items;
         if (f.type === 'photos') return (this.photos[f.key] || []).filter((p) => p.id).length === 0;
-        if (f.type === 'signature') return !(this.sig[f.key].data || (this.sig[f.key].saved && !this.sig[f.key].redo));
+        if (f.type === 'signature') return !(this.sig[f.key].data || this.sig[f.key].profile || (this.sig[f.key].saved && !this.sig[f.key].redo));
         return Array.isArray(v) ? v.length === 0 : String(v ?? '').trim() === '';
     },
     missingIn(i) {
@@ -178,7 +190,7 @@ export default (cfg) => ({
         this.dirty = true;
         if (cfg.preview) return;
         try {
-            if (!cfg.reference) localStorage.setItem(this.localKey, JSON.stringify({ data: this.data, at: Date.now() }));
+            if (!cfg.reference) localStorage.setItem(this.localKey, JSON.stringify({ data: this.data, methods: this.method, at: Date.now() }));
         } catch (e) {
             /* private mode */
         }
@@ -201,7 +213,7 @@ export default (cfg) => ({
     payload() {
         const photos = {};
         for (const [k, list] of Object.entries(this.photos)) photos[k] = list.filter((p) => p.id).map((p) => p.id);
-        return { data: this.data, photos };
+        return { data: this.data, photos, methods: this.method, erp: this.erpKeys() };
     },
     /** Save the draft on the server. Creates it the first time, then updates it. */
     async save() {
@@ -233,6 +245,85 @@ export default (cfg) => ({
             return null;
         } finally {
             this.busy = false;
+        }
+    },
+
+    // ── "everything compliant" ──────────────────────────────────────────────
+    /** One tap for a whole checklist: 'all' records every item as ΝΑΙ; 'items' opens them (preset to ΝΑΙ) to change the exceptions. */
+    setMethod(k, m) {
+        const f = this.field(k);
+        if (this.method[k] === m) return;
+        if (m === 'all' && Object.values(this.data[k] || {}).some((v) => v === 'no' || v === 'na') && !window.confirm(cfg.messages.resetAll)) return;
+        for (const ik of f.itemKeys) {
+            if (m === 'all' || !this.data[k][ik]) this.data[k][ik] = 'yes';
+        }
+        this.method[k] = m;
+    },
+
+    // ── signature: saved on the profile or drawn ────────────────────────────
+    useSaved(key) {
+        this.sig[key].profile = true;
+        this.sig[key].data = '';
+    },
+    drawInstead(key) {
+        this.sig[key].profile = false;
+        this.$nextTick(() => this.fitPads());
+    },
+
+    // ── ERP: type the document number, the rest fills in ────────────────────
+    erpKeys() {
+        return Object.keys(this.erpFilled).filter((k) => this.data[k] !== undefined && this.data[k] !== '' && this.data[k] === this.erpFilled[k]);
+    },
+    async lookupErp() {
+        if (!cfg.erpUrl || !cfg.documentKey || cfg.preview) return;
+        const n = String(this.data[cfg.documentKey] || '').trim();
+        if (n === this.erpLast) return;
+        if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{2,39}$/.test(n)) {
+            this.erpState = '';
+            return;
+        }
+        // A new number: take back what the previous one filled in, unless it was changed by hand.
+        for (const k of this.erpKeys()) this.data[k] = '';
+        this.erpFilled = {};
+        this.erpLast = n;
+        this.erpState = 'searching';
+        this.erpMsg = cfg.messages.erpSearching;
+        try {
+            const res = await fetch(`${cfg.erpUrl}?number=${encodeURIComponent(n)}&form=${encodeURIComponent(cfg.erpForm)}`, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            const out = await res.json();
+            if (n !== String(this.data[cfg.documentKey] || '').trim()) return; // typed on meanwhile
+            if (!out.enabled) {
+                this.erpState = '';
+                return;
+            }
+            if (out.error) {
+                this.erpState = 'error';
+                this.erpMsg = cfg.messages.erpError;
+                this.erpLast = '';
+                return;
+            }
+            if (!out.found) {
+                this.erpState = 'none';
+                this.erpMsg = cfg.messages.erpNone;
+                return;
+            }
+            const names = [];
+            for (const [k, v] of Object.entries(out.fields || {})) {
+                if (String(this.data[k] ?? '') === '') {
+                    this.data[k] = v;
+                    this.erpFilled[k] = v;
+                    names.push(this.field(k)?.label ?? k);
+                }
+            }
+            this.erpState = 'found';
+            this.erpMsg = cfg.messages.erpFound.replace(':fields', names.join(', ') || '—');
+        } catch (e) {
+            this.erpState = 'error';
+            this.erpMsg = cfg.messages.erpError;
+            this.erpLast = '';
         }
     },
 

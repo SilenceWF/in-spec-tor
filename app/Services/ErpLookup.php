@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Services;
+
+use App\Forms\Definition;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Symfony\Component\Yaml\Yaml;
+use Throwable;
+
+/**
+ * Looks one document number up in the ERP with a single read-only query and maps the columns to
+ * form fields. The query comes from a server-side YAML file, the number is always a bound
+ * parameter, and the connection should use a database account that can only read.
+ */
+class ErpLookup
+{
+    /** A document number as typed on the form: letters, digits and a few separators. */
+    public const NUMBER = '/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,39}$/';
+
+    /** Words that can never appear in the lookup query (defence in depth: the account is read-only anyway). */
+    private const FORBIDDEN = 'insert|update|delete|drop|alter|create|truncate|merge|exec|execute|grant|revoke|call|into|xp_\w+|sp_\w+';
+
+    public function enabled(): bool
+    {
+        return config('erp.enabled') && filled(config('erp.host') ?: config('erp.database')) && is_file((string) config('erp.mapping_file'));
+    }
+
+    /**
+     * @return array{found: bool, fields: array<string, string>}|null null when the lookup is not set up
+     *
+     * @throws RuntimeException when the ERP cannot be reached or the mapping file is wrong
+     */
+    public function find(string $number, Definition $def): ?array
+    {
+        if (! $this->enabled()) {
+            return null;
+        }
+        $mapping = $this->mapping();
+        $row = $this->query($mapping['query'], $number);
+        if ($row === null) {
+            return ['found' => false, 'fields' => []];
+        }
+        $row = array_change_key_case($row, CASE_LOWER);
+
+        $fields = [];
+        foreach ($mapping['map'] as $fieldKey => $column) {
+            $field = $def->field((string) $fieldKey);
+            $raw = $row[strtolower((string) $column)] ?? null;
+            if (! $field || $raw === null || trim((string) $raw) === '') {
+                continue;
+            }
+            $value = $this->clean((string) $raw);
+            if ($field['type'] === 'choice') {
+                $value = $this->option($field, $value);
+            }
+            if ($value !== null && $value !== '') {
+                $fields[(string) $fieldKey] = $value;
+            }
+        }
+
+        return ['found' => true, 'fields' => $fields];
+    }
+
+    /** Read and check the YAML mapping: a single SELECT with :document, and field → column pairs. */
+    public function mapping(): array
+    {
+        $file = (string) config('erp.mapping_file');
+        try {
+            $yaml = (array) Yaml::parse(File::get($file));
+        } catch (Throwable $e) {
+            throw new RuntimeException('ERP mapping file cannot be read: '.$e->getMessage());
+        }
+        $query = trim((string) ($yaml['query'] ?? ''));
+        $map = (array) ($yaml['map'] ?? []);
+        if ($problem = $this->queryProblem($query)) {
+            throw new RuntimeException('ERP query is not allowed: '.$problem);
+        }
+        if (! $map) {
+            throw new RuntimeException('ERP mapping has no "map" entries.');
+        }
+
+        return ['query' => $query, 'map' => $map];
+    }
+
+    /** Why a query may not be used, or null. */
+    public function queryProblem(string $query): ?string
+    {
+        $q = rtrim(trim($query), ';');
+        if (! preg_match('/^(select|with)\b/i', $q)) {
+            return 'it must start with SELECT (or WITH).';
+        }
+        if (str_contains($q, ';')) {
+            return 'only one statement is allowed.';
+        }
+        if (! preg_match('/:document\b/', $q)) {
+            return 'it must filter on :document.';
+        }
+        if (preg_match('/--|\/\*/', $q)) {
+            return 'comments are not allowed.';
+        }
+        if (preg_match('/\b('.self::FORBIDDEN.')\b/i', $q, $m)) {
+            return 'the word "'.$m[1].'" is not allowed.';
+        }
+
+        return null;
+    }
+
+    private function query(string $sql, string $number): ?array
+    {
+        $name = 'erp';
+        config(['database.connections.'.$name => $this->connection()]);
+        DB::purge($name);
+        try {
+            $rows = DB::connection($name)->select(rtrim(trim($sql), ';'), ['document' => $number]);
+        } catch (Throwable $e) {
+            // The message may contain the host or the query: keep it in the log, not in the answer.
+            report($e);
+            throw new RuntimeException('ERP lookup failed.');
+        } finally {
+            DB::purge($name);
+        }
+
+        return $rows ? (array) $rows[0] : null;
+    }
+
+    private function connection(): array
+    {
+        $driver = (string) config('erp.driver');
+        $c = config('erp');
+        $base = ['driver' => $driver, 'database' => $c['database'], 'prefix' => '', 'foreign_key_constraints' => false];
+        if ($driver === 'sqlite') {
+            return $base;
+        }
+
+        return $base + [
+            'host' => $c['host'], 'port' => $c['port'] ?: null, 'username' => $c['username'], 'password' => $c['password'],
+            'charset' => $driver === 'pgsql' ? 'utf8' : 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'schema' => 'public',
+            'options' => $driver === 'sqlsrv' ? [] : [\PDO::ATTR_TIMEOUT => (int) $c['timeout']],
+            'trust_server_certificate' => true, 'encrypt' => 'yes', 'login_timeout' => (int) $c['timeout'],
+        ];
+    }
+
+    private function clean(string $value): string
+    {
+        if ($enc = config('erp.encoding')) {
+            $value = mb_convert_encoding($value, 'UTF-8', (string) $enc);
+        } elseif (! mb_check_encoding($value, 'UTF-8')) {
+            $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1253');
+        }
+
+        return Str::limit(trim(preg_replace('/\s+/u', ' ', $value) ?? ''), 255, '');
+    }
+
+    /** Lower case without Greek accents or final sigma, so "ΑΠΟΘΗΚΗ" and "Αποθήκη" are the same word. */
+    private function norm(string $text): string
+    {
+        $text = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text) ?? ''));
+
+        return strtr($text, ['ά' => 'α', 'έ' => 'ε', 'ή' => 'η', 'ί' => 'ι', 'ϊ' => 'ι', 'ΐ' => 'ι', 'ό' => 'ο', 'ύ' => 'υ', 'ϋ' => 'υ', 'ΰ' => 'υ', 'ώ' => 'ω', 'ς' => 'σ']);
+    }
+
+    /** The option of a choice field that the ERP value stands for (by value or by label in any language), or null. */
+    private function option(array $field, string $value): ?string
+    {
+        $needle = $this->norm($value);
+        foreach ($field['options'] as $o) {
+            $names = array_merge([$o['value']], array_values((array) $o['label']));
+            foreach ($names as $name) {
+                if ($this->norm((string) $name) === $needle) {
+                    return $o['value'];
+                }
+            }
+        }
+
+        return null;
+    }
+}

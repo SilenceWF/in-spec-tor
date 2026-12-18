@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import formBuilder, { slug } from './form-builder';
 import inspectionForm from './inspection-form';
+import profileSignature from './profile-signature';
 
 Alpine.plugin(collapse);
 
@@ -48,6 +49,7 @@ Alpine.data('themeToggle', (url, signedIn) => ({
 
 Alpine.data('inspectionForm', inspectionForm);
 Alpine.data('formBuilder', formBuilder);
+Alpine.data('profileSignature', profileSignature);
 window.formKeySlug = (text) => slug(text).replace(/_/g, '-');
 
 window.Alpine = Alpine;

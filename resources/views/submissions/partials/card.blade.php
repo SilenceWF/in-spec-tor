@@ -2,8 +2,11 @@
     class="card-click block !p-4 {{ $submission->has_deviation ? 'border-l-4 !border-l-bad' : '' }}">
     <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-            <p class="font-mono text-xs font-bold text-muted">{{ $submission->reference }}</p>
-            <p class="truncate text-lg font-extrabold">{{ $submission->title ?: '—' }}</p>
+            <p class="flex flex-wrap items-baseline gap-x-2.5">
+                <span class="font-mono text-xs font-bold text-muted">{{ $submission->reference }}</span>
+                @if ($doc = $submission->documentNumber())<span class="text-xl font-extrabold tracking-wide">{{ $doc }}</span>@endif
+            </p>
+            <p class="truncate text-base font-bold {{ $submission->documentNumber() ? 'text-muted' : 'text-lg font-extrabold' }}">{{ $submission->title ?: '—' }}</p>
         </div>
         @include('submissions.partials.badges', ['submission' => $submission, 'class' => 'justify-end'])
     </div>

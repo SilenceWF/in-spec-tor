@@ -15,6 +15,9 @@ class Schema
     /** Every type a field can have. */
     public const TYPES = ['text', 'textarea', 'number', 'date', 'datetime', 'choice', 'multi', 'checklist', 'photos', 'signature', 'user', 'note'];
 
+    /** "required_when_flagged: *" means: when a deviation is marked in any checklist of the form. */
+    public const ANY_CHECKLIST = '*';
+
     /** @var array<int, array{path: string, message: string}> */
     private array $issues = [];
 
@@ -78,7 +81,7 @@ class Schema
                         $this->error($f['_path'], 'when_choice', ['field' => $f['key'], 'source' => $f['when']['field']]);
                     }
                 }
-                if ($f['required_when_flagged']) {
+                if ($f['required_when_flagged'] && $f['required_when_flagged'] !== self::ANY_CHECKLIST) {
                     $source = $seen[$f['required_when_flagged']] ?? null;
                     if (! $source || $source['type'] !== 'checklist') {
                         $this->error($f['_path'], 'flagged_checklist', ['field' => $f['key'], 'source' => $f['required_when_flagged']]);
@@ -102,6 +105,10 @@ class Schema
         if ($siteField !== null && (! isset($seen[$siteField]) || ! in_array($seen[$siteField]['type'], ['choice', 'text'], true))) {
             $this->error('site_field', 'site_field');
         }
+        $documentField = ($d['document_field'] ?? null) ? (string) $d['document_field'] : null;
+        if ($documentField !== null && (! isset($seen[$documentField]) || $seen[$documentField]['type'] !== 'text')) {
+            $this->error('document_field', 'document_field');
+        }
         $dateField = ($d['date_field'] ?? null) ? (string) $d['date_field'] : (collect($seen)->first(fn ($f) => $f['type'] === 'datetime')['key'] ?? null);
         if ($dateField !== null && (! isset($seen[$dateField]) || ! in_array($seen[$dateField]['type'], ['datetime', 'date'], true))) {
             $this->error('date_field', 'date_field');
@@ -124,6 +131,7 @@ class Schema
             'numbering' => $numbering,
             'title_field' => $titleField,
             'site_field' => $siteField,
+            'document_field' => $documentField,
             'date_field' => $dateField,
             'color' => $color,
             'steps' => $steps,
@@ -192,7 +200,8 @@ class Schema
 
                     continue;
                 }
-                $items[] = ['key' => $ikey, 'label' => $label];
+                // 'n' is the number printed on the paper form (a section may hold items 1, 2 and 11).
+                $items[] = ['key' => $ikey, 'label' => $label, 'n' => isset($item['n']) && $item['n'] !== '' ? (string) $item['n'] : null];
             }
             if (! $items) {
                 $this->error($path, 'items', ['field' => $key]);
@@ -221,6 +230,12 @@ class Schema
             // A note shows text and an inspector is filled in by the app: neither can be "required" by the person.
             'required' => ! in_array($type, ['note', 'user'], true) && (bool) ($f['required'] ?? false),
             'half' => (bool) ($f['half'] ?? false),
+            // A checklist starts with one question ("is everything compliant?") unless the form turns it off.
+            'confirm_all' => $type === 'checklist' && (bool) ($f['confirm_all'] ?? true),
+            // A text field shown big (the document number).
+            'large' => $type === 'text' && (bool) ($f['large'] ?? false),
+            // Copied into the next document of the same vehicle ("Add another document to this vehicle").
+            'carry' => in_array($type, ['text', 'choice', 'checklist', 'number', 'multi'], true) && (bool) ($f['carry'] ?? false),
             'when' => $when, 'required_when_flagged' => $flagged,
         ];
     }

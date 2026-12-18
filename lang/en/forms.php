@@ -26,6 +26,7 @@ return [
         'flagged_type' => 'field \':field\': \'required_when_flagged\' only works on text areas.',
         'title_field' => '\'title_field\' must be the key of a field (it becomes the inspection title).',
         'site_field' => '\'site_field\' must be the key of a choice field.',
+        'document_field' => '\'document_field\' must be the key of a text field (the document number).',
         'date_field' => '\'date_field\' must be the key of a date or date/time field.',
         'single_type' => 'only one :type field is allowed per form.',
         'color' => '\'color\' must be a 6-digit hex colour.',

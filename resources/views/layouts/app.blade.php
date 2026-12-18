@@ -45,6 +45,9 @@
                             <div class="mt-1 text-xs font-bold text-muted">{{ __('ui.roles.'.$me->role) }}</div>
                         </div>
                         <div class="flex items-center gap-2 border-y border-line px-3 py-2 sm:hidden">@include('partials.theme-toggle', ['light' => false])@include('partials.locale', ['light' => false])</div>
+                        @if ($me->canCreateSubmissions())
+                            <a href="{{ route('profile') }}" class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold hover:bg-soft">{!! icon_svg('signature', 'size-4') !!}{{ __('ui.profile.menu') }}</a>
+                        @endif
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-start font-semibold hover:bg-soft">{!! icon_svg('log-out', 'size-4') !!}{{ __('ui.nav.logout') }}</button>

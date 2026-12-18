@@ -8,6 +8,7 @@ numbering: "INS-{YYYY}-{####}"
 color: "#0F766E"
 title_field: vehicle
 site_field: site
+document_field: document
 date_field: inspected_at
 record:
   title: { el: "Έλεγχος φόρτωσης οχήματος / container", en: "Vehicle / container loading inspection" }
@@ -21,47 +22,61 @@ record:
 steps:
   - name: { el: "Στοιχεία", en: "Details" }
     fields:
+      - { key: document, type: text, large: true, label: { el: "Παραστατικό", en: "Document" }, required: true, hint: { el: "Πληκτρολογήστε τον αριθμό· τα υπόλοιπα στοιχεία συμπληρώνονται αυτόματα αν υπάρχει σύνδεση με το ERP.", en: "Type the number; the other details fill in automatically when the ERP is connected." } }
       - { key: inspected_at, type: datetime, label: { el: "Ημερομηνία / Ώρα", en: "Date / time" }, required: true }
       - { key: customer, type: text, label: { el: "Πελάτης", en: "Customer" }, required: true }
-      - { key: document, type: text, label: { el: "Παραστατικό", en: "Document" }, required: true }
       - key: site
         type: choice
+        carry: true
         label: { el: "Εγκατάσταση", en: "Site" }
         required: true
         options:
           - { value: logistics, label: { el: "Logistics", en: "Logistics" } }
           - { value: warehouse, label: { el: "Αποθήκη", en: "Warehouse" } }
-      - { key: carrier, type: text, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
-      - { key: vehicle, type: text, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
-  - name: { el: "Έλεγχοι", en: "Checks" }
+      - { key: carrier, type: text, carry: true, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
+      - { key: vehicle, type: text, carry: true, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
+  - name: { el: "Όχημα & σφράγιση", en: "Vehicle & sealing" }
     fields:
-      - key: checks
+      - key: vehicle_checks
         type: checklist
-        label: { el: "Έλεγχοι φόρτωσης", en: "Loading checks" }
+        carry: true
+        label: { el: "Όχημα και σφράγιση", en: "Vehicle and sealing" }
+        hint: { el: "Για όσους φορτώνουν το όχημα", en: "For the people who load the vehicle" }
         items:
-          - { key: c01, label: { el: "Το όχημα / container είναι καθαρό, στεγανό και χωρίς ξένες οσμές", en: "Vehicle / container is clean, airtight and free of foreign odours" } }
-          - { key: c02, label: { el: "Δάπεδο, οροφή, τοιχώματα και πόρτες είναι άθικτα, με προστασία από καιρικές συνθήκες και υπερβολική θερμότητα", en: "Floor, roof, walls and doors are intact, protecting from weather and excessive heat" } }
-          - { key: c03, label: { el: "Δεν υπάρχουν έντομα, παράσιτα ή ίχνη προσβολής", en: "No insects, pests or signs of infestation" } }
-          - { key: c04, label: { el: "Δεν υπάρχουν υπολείμματα προηγούμενου φορτίου", en: "No residues of a previous load" } }
-          - { key: c05, label: { el: "Σωστό προϊόν, ποσότητα και παρτίδες σύμφωνα με την παραγγελία", en: "Right product, quantity and batches as per the order" } }
-          - { key: c06, label: { el: "Όλες οι παρτίδες έχουν αποδεσμευτεί στο ERP/WMS, χωρίς περιορισμό κίνησης", en: "All batches released in ERP/WMS, with no movement restriction" } }
-          - { key: c07, label: { el: "Σήμανση και συσκευασία σωστές, άθικτες και καθαρές", en: "Marking and packaging correct, intact and clean" } }
-          - { key: c08, label: { el: "Παλέτες κατάλληλες, σταθερές, χωρίς ορατή φθορά", en: "Pallets suitable, stable, with no visible damage" } }
-          - { key: c09, label: { el: "Σωστή στοίβαξη, ασφάλιση και προστασία από ζημιά / σύνθλιψη", en: "Correct stacking, securing and protection from damage / crushing" } }
-          - { key: c10, label: { el: "Το τελικό φορτίο ταιριάζει με τα παραστατικά και την καταγραφή παρτίδων / ποσοτήτων", en: "Final load matches the documents and the batch / quantity record" } }
-          - { key: c11, label: { el: "Όχημα / container σφραγισμένο και καταγραφή αριθμού σφραγίδας όπου απαιτείται", en: "Vehicle / container sealed and seal number recorded where required" } }
+          - { key: c01, n: 1, label: { el: "Το όχημα / container είναι καθαρό, στεγανό και χωρίς ξένες οσμές", en: "Vehicle / container is clean, airtight and free of foreign odours" } }
+          - { key: c02, n: 2, label: { el: "Δάπεδο, οροφή, τοιχώματα και πόρτες είναι άθικτα, με προστασία από καιρικές συνθήκες και υπερβολική θερμότητα", en: "Floor, roof, walls and doors are intact, protecting from weather and excessive heat" } }
+          - { key: c11, n: 11, label: { el: "Όχημα / container σφραγισμένο και καταγραφή αριθμού σφραγίδας όπου απαιτείται", en: "Vehicle / container sealed and seal number recorded where required" } }
+  - name: { el: "Φορτίο & παλέτες", en: "Load & pallets" }
+    fields:
+      - key: load_checks
+        type: checklist
+        label: { el: "Φορτίο και παλέτες", en: "Load and pallets" }
+        items:
+          - { key: c03, n: 3, label: { el: "Δεν υπάρχουν έντομα, παράσιτα ή ίχνη προσβολής", en: "No insects, pests or signs of infestation" } }
+          - { key: c04, n: 4, label: { el: "Δεν υπάρχουν υπολείμματα προηγούμενου φορτίου", en: "No residues of a previous load" } }
+          - { key: c05, n: 5, label: { el: "Σωστό προϊόν, ποσότητα και παρτίδες σύμφωνα με την παραγγελία", en: "Right product, quantity and batches as per the order" } }
+          - { key: c06, n: 6, label: { el: "Όλες οι παρτίδες έχουν αποδεσμευτεί στο ERP/WMS, χωρίς περιορισμό κίνησης", en: "All batches released in ERP/WMS, with no movement restriction" } }
+          - { key: c07, n: 7, label: { el: "Σήμανση και συσκευασία σωστές, άθικτες και καθαρές", en: "Marking and packaging correct, intact and clean" } }
+          - { key: c08, n: 8, label: { el: "Παλέτες κατάλληλες, σταθερές, χωρίς ορατή φθορά", en: "Pallets suitable, stable, with no visible damage" } }
+          - { key: c09, n: 9, label: { el: "Σωστή στοίβαξη, ασφάλιση και προστασία από ζημιά / σύνθλιψη", en: "Correct stacking, securing and protection from damage / crushing" } }
+          - { key: c10, n: 10, label: { el: "Το τελικό φορτίο ταιριάζει με τα παραστατικά και την καταγραφή παρτίδων / ποσοτήτων", en: "Final load matches the documents and the batch / quantity record" } }
   - name: { el: "Αποκλίσεις", en: "Deviations" }
     fields:
       - key: deviations
         type: textarea
         label: { el: "Αποκλίσεις / επηρεαζόμενες παρτίδες και ποσότητες / ενέργειες", en: "Deviations / affected batches and quantities / actions" }
-        required_when_flagged: checks
+        required_when_flagged: "*"
       - key: photos
         type: photos
         label: { el: "Φωτογραφίες", en: "Photos" }
   - name: { el: "Υπογραφή", en: "Sign-off" }
     fields:
       - { key: inspector, type: user, label: { el: "Υπεύθυνος Ελέγχου", en: "Inspector" } }
+      - key: statement
+        type: note
+        label:
+          el: "Με την υπογραφή μου δηλώνω ότι έλεγξα προσωπικά τα σημεία του εντύπου."
+          en: "By signing I declare that I personally checked the items on this form."
       - { key: signature, type: signature, label: { el: "Υπογραφή", en: "Signature" }, required: true }
       - key: notes
         type: note

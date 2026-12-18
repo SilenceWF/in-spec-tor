@@ -34,6 +34,13 @@
             </select>
         </div>
         <div>
+            <label class="label" for="b-doc">{{ __('builder.document_field') }}<span class="hint">{{ __('builder.document_field_hint') }}</span></label>
+            <select id="b-doc" x-model="d.document_field" class="field">
+                <option value="">{{ __('builder.none_option') }}</option>
+                <template x-for="f in fieldsOfTypes(['text'])" :key="f._id"><option :value="f.key" x-text="tr(f.label) || f.key" :selected="f.key === d.document_field"></option></template>
+            </select>
+        </div>
+        <div>
             <label class="label" for="b-date">{{ __('builder.date_field') }}<span class="hint">{{ __('builder.date_field_hint') }}</span></label>
             <select id="b-date" x-model="d.date_field" class="field">
                 <option value="">{{ __('builder.automatic') }}</option>
