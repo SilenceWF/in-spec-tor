@@ -144,9 +144,14 @@ class Schema
             'document_field' => $documentField,
             'date_field' => $dateField,
             'color' => $color,
+            // The icon of the form's tile on the home page (a Lucide icon name).
+            'icon' => preg_match('/^[a-z][a-z0-9-]{0,29}$/', (string) ($d['icon'] ?? '')) ? (string) $d['icon'] : null,
             'steps' => $steps,
             'record' => [
                 'title' => $this->text($d['record']['title'] ?? null),
+                // The controlled form's identity, printed under the title of the PDF ("E13-1 | Title", "Edition: …").
+                'code' => $this->short($d['record']['code'] ?? null, 20),
+                'edition' => $this->short($d['record']['edition'] ?? null, 40),
                 'footer' => $this->text($d['record']['footer'] ?? null),
             ],
         ], array_map(fn ($i) => "{$this->where}: {$i['message']}", $this->issues)];
@@ -229,6 +234,17 @@ class Schema
             }
         }
 
+        // A measurement with a limit (e.g. a temperature): the unit, the highest allowed value and whether going over counts as a deviation.
+        $max = null;
+        if ($type === 'number' && isset($f['max']) && $f['max'] !== '') {
+            $raw = str_replace(',', '.', (string) $f['max']);
+            if (is_numeric($raw)) {
+                $max = $raw + 0;
+            } else {
+                $this->error($path, 'number_max', ['field' => $key]);
+            }
+        }
+
         $flagged = ! empty($f['required_when_flagged']) ? (string) $f['required_when_flagged'] : null;
         if ($flagged !== null && ! in_array($type, ['text', 'textarea'], true)) {
             $this->error($path, 'flagged_type', ['field' => $key]);
@@ -250,6 +266,9 @@ class Schema
             // A text field with a dropdown of known values (the ERP's list plus values people added); free text stays possible.
             'suggest' => $type === 'text' && preg_match('/^[a-z][a-z0-9_]{0,30}$/', (string) ($f['suggest'] ?? '')) ? (string) $f['suggest'] : null,
             'suggest_new' => $type === 'text' && ! empty($f['suggest']) && (bool) ($f['suggest_new'] ?? false),
+            'unit' => $type === 'number' ? $this->short($f['unit'] ?? null, 10) : null,
+            'max' => $max,
+            'flag_over' => $max !== null && (bool) ($f['flag_over'] ?? false),
             // Copied into the next document of the same vehicle ("Add another document to this vehicle").
             'carry' => in_array($type, ['text', 'choice', 'checklist', 'number', 'multi', 'site'], true) && (bool) ($f['carry'] ?? false),
             'when' => $when, 'required_when_flagged' => $flagged,
@@ -268,6 +287,15 @@ class Schema
         }
 
         return array_slice($out, 0, 8);
+    }
+
+    /** A short plain text (a form code, an edition, a unit), or null. */
+    private function short(mixed $v, int $max): ?string
+    {
+        $v = is_array($v) ? (string) (reset($v) ?: '') : (string) $v;
+        $v = trim(preg_replace('/\s+/u', ' ', $v));
+
+        return $v === '' ? null : mb_substr($v, 0, $max);
     }
 
     /** Translatable text as a locale map without empty languages (or null). */

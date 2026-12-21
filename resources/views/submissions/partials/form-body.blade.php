@@ -12,7 +12,7 @@
             $js[] = [
                 'key' => $f['key'], 'type' => $f['type'], 'required' => $f['required'], 'when' => $f['when'], 'flagged' => $f['required_when_flagged'],
                 'items' => count($f['items']), 'itemKeys' => array_column($f['items'], 'key'), 'confirmAll' => $f['confirm_all'] ?? false, 'suggest' => $f['suggest'] ?? null, 'suggestNew' => $f['suggest_new'] ?? false, 'prefixes' => $f['prefixes'] ?? [], 'siteField' => $f['site_field'] ?? null,
-                'step' => $i, 'label' => loc($f['label']),
+                'step' => $i, 'label' => loc($f['label']), 'max' => $f['max'] ?? null, 'flagOver' => $f['flag_over'] ?? false,
             ];
         }
     }
@@ -303,7 +303,13 @@
                                     @if ($f['type'] === 'number') inputmode="decimal" @endif
                                     @if ($f['type'] === 'text') autocomplete="off" enterkeyhint="next" @endif maxlength="255"
                                     @if ($k === $def->documentField()) @input.debounce.700ms="lookupErp()" @blur="lookupErp()" @endif
-                                    @if ($f['large'] && ! $submission && ! $preview) autofocus @endif>
+                                    @if ($f['large'] && ! $submission && ! $preview) autofocus @endif
+                                    @if ($f['type'] === 'number' && $f['max'] !== null) :class="{'!border-bad !text-bad font-extrabold': isOver('{{ $k }}')}" @endif>
+                                @if ($f['type'] === 'number' && $f['max'] !== null)
+                                    <p class="mt-1.5 text-sm font-semibold" :class="isOver('{{ $k }}') ? 'text-bad' : 'text-muted'">
+                                        {{ $def->limitText($f) }}<span x-show="isOver('{{ $k }}')" x-cloak> · {{ __('ui.submission.over_limit') }}</span>
+                                    </p>
+                                @endif
                                 @if ($k === $def->documentField() && ($erpUrl ?? null) && ! $preview)
                                     <p class="mt-1.5 flex items-center gap-1.5 text-sm font-semibold" x-show="erpState" x-cloak
                                         :class="{'text-ok': erpState === 'found', 'text-muted': erpState === 'searching' || erpState === 'none', 'text-warn': erpState === 'error'}" role="status" aria-live="polite">

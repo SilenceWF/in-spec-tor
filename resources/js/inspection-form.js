@@ -193,7 +193,15 @@ export default (cfg) => ({
         return Object.values(this.data[k] || {}).filter((v) => v === value).length;
     },
     flagged(k) {
+        // "*" = any deviation in the form: a "No" in a checklist, or a measurement over its limit.
+        if (k === '*') return cfg.fields.some((f) => (f.type === 'checklist' && this.count(f.key, 'no') > 0) || (f.type === 'number' && this.isOver(f.key)));
         return this.count(k, 'no') > 0;
+    },
+    isOver(k) {
+        const f = this.field(k);
+        if (!f || f.max == null || !f.flagOver || !this.applies(k)) return false;
+        const v = parseFloat(String(this.data[k] ?? '').replace(',', '.'));
+        return !Number.isNaN(v) && v > Number(f.max);
     },
     isRequired(f) {
         return f.required || (f.flagged && this.flagged(f.flagged));

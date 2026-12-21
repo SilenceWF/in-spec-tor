@@ -6,12 +6,15 @@ description:
   en: "Check of the vehicle or container before and during loading."
 numbering: "INS-{YYYY}-{####}"
 color: "#0F766E"
+icon: truck
 title_field: vehicle
 site_field: site
 document_field: document
 date_field: inspected_at
 record:
-  title: { el: "Έλεγχος φόρτωσης οχήματος / container", en: "Vehicle / container loading inspection" }
+  code: "Ε13-1"
+  edition: "1_ 03/12/2026"
+  title: { el: "Έντυπο Ελέγχου Φόρτωσης", en: "Loading inspection form" }
   footer:
     el: |
       Σε περίπτωση απόκλισης: διακοπή της επηρεαζόμενης εργασίας, διαχωρισμός / παρακράτηση των προϊόντων, ενημέρωση του Υπευθύνου Αποθήκης και του QA/QC. Συνέχεια μόνο μετά από τεκμηριωμένη απόφαση. Το έντυπο παραλαβής δεν αποτελεί έγκριση ποιότητας (quality release).

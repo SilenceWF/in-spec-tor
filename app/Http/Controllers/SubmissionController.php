@@ -24,14 +24,31 @@ class SubmissionController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        $forms = $this->activeForms();
+        $selected = $this->selectedForm($request, $forms);
         $query = $this->filtered($request, $user);
 
         return view('submissions.index', [
+            'forms' => $forms,
+            'selected' => $selected,
+            'tabCounts' => $forms->count() > 1 ? Submission::query()->visibleTo($user)->selectRaw('form_id, count(*) as n')->groupBy('form_id')->pluck('n', 'form_id') : collect(),
             'submissions' => $query->paginate(20)->withQueryString(),
             'sites' => Submission::query()->visibleTo($user)->whereNotNull('site')->distinct()->orderBy('site')->pluck('site'),
             'submitters' => $user->seesAllSubmissions() ? User::whereIn('id', Submission::query()->visibleTo($user)->select('submitter_id'))->orderBy('name')->get(['id', 'name']) : collect(),
             'filters' => $request->only(['q', 'status', 'deviation', 'site', 'submitter', 'from', 'to', 'trashed']),
         ]);
+    }
+
+    /** "New": which form? (More than one form is active; with one, the layout links straight to it.) */
+    public function choose(Request $request)
+    {
+        $this->authorize('create', Submission::class);
+        $forms = $this->activeForms()->filter(fn (Form $f) => $f->isPublished())->values();
+        if ($forms->count() === 1) {
+            return redirect()->route('submissions.create', $forms->first());
+        }
+
+        return view('submissions.new', ['forms' => $forms]);
     }
 
     public function create(Request $request, Form $form)
@@ -136,17 +153,24 @@ class SubmissionController extends Controller
         abort_unless($request->user()->seesAllSubmissions(), 403);
         $rows = [];
         $late = [];
-        $form = Form::active()->first();
-        $fields = $form?->definition()->fields() ?? [];
-        $columns = array_filter($fields, fn ($f) => in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user', 'document', 'site'], true));
+        // The export follows the tab: one form gives that form's columns; "all" gives the columns every form has.
+        $forms = $this->activeForms();
+        $form = $this->selectedForm($request, $forms);
+        $columns = $form ? array_filter($form->definition()->fields(), fn ($f) => in_array($f['type'], ['text', 'textarea', 'number', 'choice', 'multi', 'date', 'datetime', 'user', 'document', 'site'], true)) : [];
 
-        $this->filtered($request, $request->user(), false)->orderBy('id')->chunk(200, function ($chunk) use (&$rows, &$late, $columns) {
+        $this->filtered($request, $request->user(), false)->orderBy('id')->chunk(200, function ($chunk) use (&$rows, &$late, $columns, $form) {
             foreach ($chunk as $s) {
                 $def = $s->definition();
-                $row = [$s->reference, __('ui.submission.statuses.'.$s->status), $s->has_deviation ? __('ui.submission.deviation') : '', $s->submitter?->name ?? '',
+                $row = [$s->reference, $s->form?->label() ?? '', __('ui.submission.statuses.'.$s->status), $s->has_deviation ? __('ui.submission.deviation') : '', $s->submitter?->name ?? '',
                     local_dt($s->inspected_at ?? $s->created_at), $s->revision];
-                foreach ($columns as $key => $f) {
-                    $row[] = isset($s->answers[$key]) ? $def->display($f, $s->answers[$key]) : '';
+                if ($form) {
+                    foreach ($columns as $key => $f) {
+                        $row[] = isset($s->answers[$key]) ? $def->display($f, $s->answers[$key]) : '';
+                    }
+                } else {
+                    $row[] = $s->documentNumber() ?? '';
+                    $row[] = $s->site ?? '';
+                    $row[] = $s->title ?? '';
                 }
                 $rows[] = $row;
                 if ($s->has_deviation) {
@@ -154,14 +178,18 @@ class SubmissionController extends Controller
                 }
             }
         });
-        Audit::log('export.submissions_excel', null, ['rows' => count($rows)]);
+        Audit::log('export.submissions_excel', null, ['rows' => count($rows), 'form' => $form?->key]);
 
-        $headers = [__('ui.submission.reference'), __('ui.submission.status'), __('ui.submission.deviation'), __('ui.submission.submitter'), __('ui.submission.inspected_at'), __('ui.submission.revision')];
-        foreach ($columns as $f) {
-            $headers[] = loc($f['label']);
+        $headers = [__('ui.submission.reference'), __('ui.submission.form'), __('ui.submission.status'), __('ui.submission.deviation'), __('ui.submission.submitter'), __('ui.submission.inspected_at'), __('ui.submission.revision')];
+        if ($form) {
+            foreach ($columns as $f) {
+                $headers[] = loc($f['label']);
+            }
+        } else {
+            array_push($headers, __('ui.submission.document'), __('ui.submission.site'), __('ui.submission.title'));
         }
 
-        return (new Table(__('ui.nav.submissions')))->sheet(__('ui.nav.submissions'), $headers, $rows, $late)->download('inspections-'.today_local()->format('Y-m-d').'.xlsx');
+        return (new Table(__('ui.nav.submissions')))->sheet(__('ui.nav.submissions'), $headers, $rows, $late)->download('inspections-'.($form ? $form->key.'-' : '').today_local()->format('Y-m-d').'.xlsx');
     }
 
     // ── helpers ────────────────────────────────────────────────────────────
@@ -184,11 +212,37 @@ class SubmissionController extends Controller
         ];
     }
 
+    /** @return Collection<int, Form> */
+    private function activeForms(): Collection
+    {
+        return Form::active()->orderBy('id')->get();
+    }
+
+    /**
+     * The form of the tab (?form=key). With one active form there are no tabs and every record is listed.
+     * With several, no choice means the first form; "all" (reviewers and admins) lists them together.
+     */
+    private function selectedForm(Request $request, Collection $forms): ?Form
+    {
+        if ($forms->count() < 2) {
+            return null;
+        }
+        $key = (string) $request->query('form', '');
+        if ($key === 'all' && $request->user()->seesAllSubmissions()) {
+            return null;
+        }
+
+        return $forms->firstWhere('key', $key) ?? $forms->first();
+    }
+
     private function filtered(Request $request, User $user, bool $paginateOrder = true): Builder
     {
         $q = Submission::query()->visibleTo($user)->with(['submitter', 'form']);
         if ($request->boolean('trashed') && $user->isAdmin()) {
             $q->onlyTrashed();
+        }
+        if ($form = $this->selectedForm($request, $this->activeForms())) {
+            $q->where('form_id', $form->id);
         }
         if (in_array($request->query('status'), Submission::STATUSES, true)) {
             $q->where('status', $request->query('status'));

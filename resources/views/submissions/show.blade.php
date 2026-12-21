@@ -18,6 +18,7 @@
         <div class="min-w-0">
             <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span class="font-mono text-sm font-bold text-muted">{{ $submission->reference }}</span>
+                @if ($def->recordCode())<span class="tag">{{ $def->recordCode() }}</span>@endif
                 @if ($docNumber)<span class="text-line">|</span><span class="eyebrow">{{ loc($def->field($docKey)['label']) }}</span><span class="text-3xl font-extrabold tracking-wide sm:text-5xl">{{ $docNumber }}</span>@endif
             </p>
             <h1 class="mt-1 text-2xl sm:text-4xl">{{ $submission->title ?: $def->name() }}</h1>
@@ -139,7 +140,11 @@
                         @php($value = $def->display($f, $answers[$k] ?? null))
                         <div class="grid gap-1 p-4 sm:grid-cols-[14rem_1fr] sm:gap-4">
                             <dt class="text-sm font-bold text-muted">{{ loc($f['label']) }}</dt>
-                            <dd class="pre-line {{ $f['required_when_flagged'] && $value !== '' ? 'rounded-xl bg-bad/10 p-3' : '' }}">{{ $value !== '' ? $value : '—' }}</dd>
+                            <dd class="pre-line {{ $f['required_when_flagged'] && $value !== '' ? 'rounded-xl bg-bad/10 p-3' : '' }}">
+                                @if ($f['type'] === 'number' && $f['max'] !== null && $value !== '')
+                                    <span @class(['font-bold text-bad' => $def->isOverLimit($f, $answers)])>{{ $value }}</span> <span class="text-sm text-muted">({{ $def->limitText($f) }})</span>
+                                @else{{ $value !== '' ? $value : '—' }}@endif
+                            </dd>
                         </div>
                     @endif
                 @endforeach

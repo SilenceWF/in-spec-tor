@@ -115,6 +115,14 @@
                         <input id="b-suggest" x-model="field.suggest" @input="field.suggest = field.suggest.toLowerCase().replace(/[^a-z0-9_]/g, '')" class="field font-mono" maxlength="31" placeholder="carriers" spellcheck="false" autocapitalize="none">
                         <label class="mt-2 flex items-center gap-2 font-semibold" x-show="field.suggest"><input type="checkbox" x-model="field.suggest_new" class="size-4 accent-[var(--brand)]">{{ __('builder.suggest_new') }}</label>
                     </div>
+                    <div x-show="field.type === 'number'" class="space-y-3 rounded-xl bg-soft p-3">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div><label class="label" for="b-unit">{{ __('builder.unit') }}</label><input id="b-unit" x-model="field.unit" class="field" maxlength="10" placeholder="°C" autocomplete="off"></div>
+                            <div><label class="label" for="b-max">{{ __('builder.max') }}</label><input id="b-max" x-model="field.max" class="field" inputmode="decimal" maxlength="12" placeholder="6" autocomplete="off"></div>
+                        </div>
+                        <label class="flex items-center gap-2 font-semibold" x-show="String(field.max).trim() !== ''"><input type="checkbox" x-model="field.flag_over" class="size-4 accent-[var(--brand)]">{{ __('builder.flag_over') }}</label>
+                        <p class="hint">{{ __('builder.limit_hint') }}</p>
+                    </div>
                     <div x-show="field.type === 'document'" class="space-y-3 rounded-xl bg-soft p-3">
                         <div>
                             <label class="label" for="b-prefixes">{{ __('builder.prefixes') }}<span class="hint">{{ __('builder.prefixes_hint') }}</span></label>

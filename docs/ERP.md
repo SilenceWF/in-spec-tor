@@ -17,10 +17,15 @@ Use a database account that can read one view and nothing else.
 
 Put the credentials in `.env` yourself; never paste them into chat, tickets or the repository.
 
+**One mapping, several forms.** `map` lists field keys; a form simply ignores the keys it does not have.
+With `supplier: customer` the receiving form fills *Supplier* from the same account name that the loading form
+shows as *Customer*. The vehicle dropdown of the receiving form (`incoming_vehicles`) has no ERP list on
+purpose (suppliers' trucks are not in the ERP): plates typed once are offered to everyone afterwards.
+
 ## Set it up
 
 1. **Ask the ERP owner for a read-only account** that may `SELECT` from a view returning one row per
-   document with the customer, carrier and site (a view keeps the table structure out of this app).
+   document with the customer (or supplier), carrier and site (a view keeps the table structure out of this app).
    Allow the app server (AppServer2) to reach the database port, e.g. 1433 for SQL Server.
 2. **PHP driver on the server (Ubuntu).** For SQL Server the simplest is FreeTDS, straight from Ubuntu:
    `sudo apt install -y php-sybase freetds-bin`, then restart PHP-FPM (`sudo systemctl restart php*-fpm`) and

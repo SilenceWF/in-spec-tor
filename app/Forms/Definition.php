@@ -35,6 +35,11 @@ class Definition
         return $this->d['color'] ?? '#0F766E';
     }
 
+    public function icon(): string
+    {
+        return $this->d['icon'] ?? 'clipboard-check';
+    }
+
     public function titleField(): string
     {
         return $this->d['title_field'];
@@ -89,6 +94,18 @@ class Definition
         return loc($this->d['record']['title'] ?? null) ?: $this->name();
     }
 
+    /** The controlled form's code, e.g. "Ε13-1" (empty when the form has none). */
+    public function recordCode(): string
+    {
+        return (string) ($this->d['record']['code'] ?? '');
+    }
+
+    /** The form's edition, e.g. "1_ 03/12/2026". */
+    public function recordEdition(): string
+    {
+        return (string) ($this->d['record']['edition'] ?? '');
+    }
+
     public function recordFooter(): string
     {
         return loc($this->d['record']['footer'] ?? null);
@@ -138,7 +155,7 @@ class Definition
         return $source && ($c = $this->field($source)) && $this->isFlagged($c, $data);
     }
 
-    /** True if any checklist of the form carries a deviation in these answers. */
+    /** True if any checklist of the form carries a deviation, or a measurement is over its limit, in these answers. */
     public function hasDeviation(array $data): bool
     {
         foreach ($this->fieldsOfType('checklist') as $f) {
@@ -146,8 +163,30 @@ class Definition
                 return true;
             }
         }
+        foreach ($this->fieldsOfType('number') as $f) {
+            if ($this->isOverLimit($f, $data)) {
+                return true;
+            }
+        }
 
         return false;
+    }
+
+    /** "limit max 6 °C" for a number field with a limit. */
+    public function limitText(array $field): string
+    {
+        return __('forms.limit_max', ['value' => trim($field['max'].' '.($field['unit'] ?? ''))]);
+    }
+
+    /** A number field with a limit whose value is above it (the field has "flag_over" and is asked). */
+    public function isOverLimit(array $field, array $data): bool
+    {
+        if (empty($field['flag_over']) || ($field['max'] ?? null) === null || ! $this->applies($field, $data)) {
+            return false;
+        }
+        $v = $data[$field['key']] ?? null;
+
+        return is_numeric($v) && (float) $v > (float) $field['max'];
     }
 
     /** The text of one checklist answer value (yes/no/na). */
@@ -178,6 +217,7 @@ class Definition
             'date' => local_date($value),
             'datetime' => $this->localDateTime((string) $value),
             'site' => Site::nameFor((string) $value),
+            'number' => trim($value.' '.($field['unit'] ?? '')),
             default => is_array($value) ? '' : (string) $value,
         };
     }

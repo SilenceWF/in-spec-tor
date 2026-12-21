@@ -46,6 +46,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/inspections/export.xlsx', [SubmissionController::class, 'excel'])->middleware('role:reviewer,admin')->name('submissions.excel');
 
     Route::middleware('role:submitter,admin')->group(function () {
+        Route::get('/inspections/new', [SubmissionController::class, 'choose'])->name('submissions.new');
         Route::get('/inspections/new/{form}', [SubmissionController::class, 'create'])->name('submissions.create');
         Route::post('/inspections/new/{form}', [SubmissionController::class, 'store'])->name('submissions.store');
         Route::post('/inspections/new/{form}/draft', [DraftController::class, 'store'])->name('drafts.store');

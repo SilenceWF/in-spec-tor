@@ -10,6 +10,10 @@
     .top { width: 100%; border-collapse: collapse; margin-bottom: 3mm; }
     .top td { vertical-align: top; }
     h1 { font-size: 13pt; margin: 0 0 1mm; }
+    .ident { border: 0.3mm solid #444; border-collapse: collapse; width: 100%; margin-bottom: 3mm; }
+    .ident td { padding: 2mm 3mm; vertical-align: middle; }
+    .ident .title { font-size: 12.5pt; font-weight: bold; }
+    .ident .edition { font-size: 8.5pt; margin-top: 1mm; }
     .muted { color: #6d6370; }
     table.grid { width: 100%; border-collapse: collapse; }
     table.grid td, table.grid th { border: 0.25mm solid #444; padding: 1.6mm 2mm; vertical-align: top; }
@@ -19,6 +23,7 @@
     .box { border: 0.25mm solid #444; padding: 2mm; min-height: 14mm; white-space: pre-line; }
     .mark { font-weight: bold; font-size: 10pt; }
     .no { background: #fde2df; }
+    .over { color: #b42318; font-weight: bold; }
     h2 { font-size: 9pt; margin: 4mm 0 1mm; color: {{ $head }}; }
     .note { font-size: 7.5pt; line-height: 1.35; margin-top: 3mm; white-space: pre-line; }
     tr { page-break-inside: avoid; }
@@ -30,11 +35,17 @@
 <div class="footer">{{ setting('company.legal_name', setting('company.name')) }} · {{ $submission->reference }} · #{{ $submission->revision }} · {{ __('ui.submission.generated', ['date' => local_dt(now()), 'name' => auth()->user()->name]) }}</div>
 
 <table class="top"><tr>
-    <td>@if ($logo)<img src="{{ $logo }}" style="height: 11mm; float: left; margin-right: 4mm;">@endif<h1>{{ $def->recordTitle() }}</h1><span class="muted">{{ setting('company.legal_name', setting('company.name')) }}</span></td>
+    <td>@if ($logo)<img src="{{ $logo }}" style="height: 11mm; float: left; margin-right: 4mm;">@endif<span class="muted">{{ setting('company.legal_name', setting('company.name')) }}</span></td>
     <td style="text-align: right;"><strong style="font-size: 12pt;">{{ $submission->reference }}</strong><br>
         @if (($docKey = $def->documentField()) && ! empty($answers[$docKey]))<span class="muted" style="font-size: 7pt;">{{ upper(loc($def->field($docKey)['label'])) }}</span><br><strong style="font-size: 20pt; letter-spacing: 0.5pt;">{{ $answers[$docKey] }}</strong><br>@endif
         <span class="muted">{{ __('ui.submission.statuses.'.$submission->status) }}@if ($submission->has_deviation) · {{ upper(__('ui.submission.deviation')) }}@endif</span></td>
 </tr></table>
+
+{{-- The controlled form's identity, as printed on the paper template: "E13-1 | Title" and "Edition: …". --}}
+<table class="ident"><tr><td>
+    <div class="title">@if ($def->recordCode()){{ $def->recordCode() }}&nbsp;&nbsp;|&nbsp;&nbsp;@endif{{ $def->recordTitle() }}</div>
+    @if ($def->recordEdition())<div class="edition">{{ __('ui.submission.edition') }}: {{ $def->recordEdition() }}</div>@endif
+</td></tr></table>
 
 @foreach ($def->steps() as $step)
     @php($fields = collect($step['fields']))
@@ -43,7 +54,7 @@
     @if ($short->isNotEmpty())
         <table class="grid" style="margin-bottom: 3mm">
             @foreach ($short->chunk(3) as $row)
-                <tr>@foreach ($row as $f)<td style="width: {{ 100 / 3 }}%"><span class="k">{{ loc($f['label']) }}:</span> {{ $def->display($f, $answers[$f['key']] ?? null) }}</td>@endforeach
+                <tr>@foreach ($row as $f)<td style="width: {{ 100 / 3 }}%"><span class="k">{{ loc($f['label']) }}:</span> {{ $def->display($f, $answers[$f['key']] ?? null) }}@if ($f['type'] === 'number' && $f['max'] !== null) <span class="{{ $def->isOverLimit($f, $answers) ? 'over' : 'muted' }}">({{ $def->limitText($f) }})</span>@endif</td>@endforeach
                     @for ($i = $row->count(); $i < 3; $i++)<td></td>@endfor</tr>
             @endforeach
         </table>

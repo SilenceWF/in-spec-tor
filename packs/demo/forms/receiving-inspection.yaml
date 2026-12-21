@@ -1,0 +1,84 @@
+# Goods receiving inspection (form E41-7): the incoming vehicle and the goods on it. Greek first, English second.
+key: receiving-inspection
+name: { el: "Έλεγχος παραλαβής", en: "Goods receiving inspection" }
+description:
+  el: "Έλεγχος οχήματος και εμπορεύματος κατά την παραλαβή."
+  en: "Check of the vehicle and the goods when they arrive."
+numbering: "REC-{YYYY}-{####}"
+color: "#0F766E"
+icon: package-check
+title_field: supplier
+site_field: site
+document_field: document
+date_field: inspected_at
+record:
+  code: "Ε41-7"
+  edition: "1_ 03/12/2026"
+  title: { el: "Έντυπο Ελέγχου Παραλαβής", en: "Goods receiving inspection form" }
+  footer:
+    el: |
+      Σε περίπτωση αποκλίσεων: Αναστολή της επηρεαζόμενης εργασίας, διαχωρισμός/δέσμευση προϊόντων όπου απαιτείται και ενημέρωση υπευθύνου Αποθήκης και QA/QC. Συνέχιση μόνο μετά από τεκμηριωμένη απόφαση αρμοδίου. Το έντυπο παραλαβής δεν αποτελεί ποιοτική αποδέσμευση.
+      ΝΑΙ = συμμόρφωση, ΟΧΙ = απόκλιση, Δ/Ε = δεν εφαρμόζεται. Ξηρά τρόφιμα: μεταφορά περιβάλλοντος, χωρίς υποχρεωτική μέτρηση θερμοκρασίας, εκτός ειδικής απαίτησης.
+    en: |
+      On deviations: stop the affected work, segregate / hold products where required and inform the Warehouse Manager and QA/QC. Continue only after a documented decision by the person in charge. The receiving form is not a quality release.
+      Yes = compliant, No = deviation, N/A = not applicable. Dry foods: ambient transport, no mandatory temperature measurement unless there is a special requirement.
+steps:
+  - name: { el: "Στοιχεία", en: "Details" }
+    fields:
+      - { key: document, type: document, large: true, prefixes: [ΠΠΡ], site_field: site, label: { el: "Παραστατικό", en: "Document" }, required: true, hint: { el: "Επιλέξτε τύπο και εγκατάσταση και πληκτρολογήστε τον αριθμό· τα υπόλοιπα στοιχεία συμπληρώνονται αυτόματα αν υπάρχει σύνδεση με το ERP.", en: "Pick the type and the site and type the number; the other details fill in automatically when the ERP is connected." } }
+      - { key: site, type: site, carry: true, label: { el: "Εγκατάσταση", en: "Site" }, required: true }
+      - { key: inspected_at, type: datetime, label: { el: "Ημερομηνία / Ώρα", en: "Date / time" }, required: true }
+      - { key: supplier, type: text, label: { el: "Προμηθευτής", en: "Supplier" }, required: true }
+      - { key: carrier, type: text, suggest: carriers, carry: true, label: { el: "Μεταφορέας", en: "Carrier" }, required: true }
+      - { key: vehicle, type: text, suggest: incoming_vehicles, suggest_new: true, carry: true, label: { el: "Αρ. Οχήματος / Container", en: "Vehicle / container no." }, required: true, hint: { el: "Πινακίδα ή αριθμός container", en: "Plate or container number" } }
+  - name: { el: "Εμπόρευμα", en: "Goods" }
+    fields:
+      - key: goods_checks
+        type: checklist
+        label: { el: "Εμπόρευμα και παλέτες", en: "Goods and pallets" }
+        items:
+          - { key: c05, n: 5, label: { el: "Συμφωνία είδους και ποσότητας με παραγγελία και παραστατικά", en: "Item and quantity agree with the order and the documents" } }
+          - { key: c06, n: 6, label: { el: "Παρτίδες, BBD/λήξη και καταγωγή (όπου απαιτείται) αναγνώσιμα και σύμφωνα με τα έγγραφα", en: "Batches, BBD / expiry and origin (where required) legible and consistent with the documents" } }
+          - { key: c07, n: 7, label: { el: "Σάκοι, κιβώτια και πρωτογενείς συσκευασίες χωρίς εμφανείς φθορές ή παραβίαση", en: "Sacks, boxes and primary packaging without visible damage or tampering" } }
+          - { key: c08, n: 8, label: { el: "Απουσία διαβροχής, μούχλας, διαρροών ή ενδείξεων προσβολής στο φορτίο", en: "No wetting, mould, leaks or signs of infestation in the cargo" } }
+          - { key: c09, n: 9, label: { el: "Παλέτες καθαρές, ακέραιες και κατάλληλες", en: "Pallets clean, intact and suitable" } }
+          - { key: c10, n: 10, label: { el: "Καταχώριση παρτίδων και ποσοτήτων στο ERP/WMS", en: "Batches and quantities entered in ERP/WMS" } }
+          - { key: c11, n: 11, label: { el: "Αποδοχή φορτίου/Δέσμευση σύμφωνα με την προβλεπόμενη διαδικασία και απελευθέρωση από το QC", en: "Acceptance / hold per the procedure and release by QC" } }
+          - { key: c12, n: 12, label: { el: "Φυσικοί χουρμάδες: θερμοκρασία εντός προδιαγραφής, λειτουργία ψύξης και καταγραφικού όπου απαιτείται", en: "Natural dates: temperature within specification, cooling and logger working where required" } }
+      - key: temperature
+        type: number
+        unit: "°C"
+        max: 6
+        flag_over: true
+        label: { el: "Χουρμάδες: μέτρηση θερμοκρασίας", en: "Dates: measured temperature" }
+        hint: { el: "Μόνο όταν παραλαμβάνονται χουρμάδες. Πάνω από το όριο θεωρείται απόκλιση.", en: "Only when dates are received. Above the limit counts as a deviation." }
+  - name: { el: "Όχημα", en: "Vehicle" }
+    fields:
+      - key: vehicle_checks
+        type: checklist
+        carry: true
+        label: { el: "Όχημα", en: "Vehicle" }
+        hint: { el: "Κατάσταση του οχήματος κατά την άφιξη", en: "Condition of the vehicle when it arrives" }
+        items:
+          - { key: c01, n: 1, label: { el: "Το όχημα είναι καθαρό, στεγνό και χωρίς ξένες οσμές", en: "The vehicle is clean, dry and free of foreign odours" } }
+          - { key: c02, n: 2, label: { el: "Δάπεδο, οροφή, τοιχώματα και πόρτες ακέραια, προστασία από καιρό και υπερβολική θερμότητα", en: "Floor, roof, walls and doors intact, protecting from weather and excessive heat" } }
+          - { key: c03, n: 3, label: { el: "Απουσία εντόμων, τρωκτικών και ενδείξεων προσβολής", en: "No insects, rodents or signs of infestation" } }
+          - { key: c04, n: 4, label: { el: "Απουσία φορτίων μη επιτρεπτών ειδών (π.χ. χημικά ανάμεικτα με τρόφιμα) ή αντίστοιχων υπολειμμάτων προηγούμενου φορτίου", en: "No non-permitted loads (e.g. chemicals mixed with food) or residues of a previous load" } }
+  - name: { el: "Αποκλίσεις", en: "Deviations" }
+    fields:
+      - key: deviations
+        type: textarea
+        label: { el: "Αποκλίσεις / επηρεαζόμενες παρτίδες και ποσότητες / ενέργειες", en: "Deviations / affected batches and quantities / actions" }
+        required_when_flagged: "*"
+      - key: photos
+        type: photos
+        label: { el: "Φωτογραφίες", en: "Photos" }
+  - name: { el: "Υπογραφή", en: "Sign-off" }
+    fields:
+      - { key: inspector, type: user, label: { el: "Υπεύθυνος Ελέγχου", en: "Inspector" } }
+      - key: statement
+        type: note
+        label:
+          el: "Με την υπογραφή μου δηλώνω ότι έλεγξα προσωπικά τα σημεία του εντύπου."
+          en: "By signing I declare that I personally checked the items on this form."
+      - { key: signature, type: signature, label: { el: "Υπογραφή Υπεύθυνου Ελέγχου", en: "Inspector's signature" }, required: true }

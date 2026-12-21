@@ -6,11 +6,15 @@
 <body class="min-h-dvh">
     @php
         $me = auth()->user();
-        $firstForm = $me->canCreateSubmissions() ? \App\Models\Form::active()->orderBy('id')->first() : null;
+        $newForms = $me->canCreateSubmissions() ? \App\Models\Form::active()->orderBy('id')->get() : collect();
+        $firstForm = $newForms->first();
         // [route, params, label, route patterns that mark it active, icon]
         $tabs = [['home', [], __('ui.nav.home'), ['home'], 'house']];
         if ($firstForm) {
-            $tabs[] = ['submissions.create', [$firstForm], __('ui.nav.new'), ['submissions.create', 'submissions.store'], 'circle-plus'];
+            // One form: straight to it. Several: a page to choose from.
+            $tabs[] = $newForms->count() > 1
+                ? ['submissions.new', [], __('ui.nav.new'), ['submissions.new', 'submissions.create', 'submissions.store'], 'circle-plus']
+                : ['submissions.create', [$firstForm], __('ui.nav.new'), ['submissions.create', 'submissions.store'], 'circle-plus'];
         }
         $tabs[] = ['submissions.index', [], $me->seesAllSubmissions() ? __('ui.nav.submissions') : __('ui.nav.mine'), ['submissions.index', 'submissions.show', 'submissions.edit', 'submissions.revision'], 'clipboard-list'];
         if ($me->isAdmin()) {

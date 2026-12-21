@@ -84,7 +84,7 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
             name: tx(s.name),
             fields: (s.fields || []).map((f) => this.shapeField(f)),
         }));
-        d.record = { title: tx(d.record?.title), footer: tx(d.record?.footer) };
+        d.record = { title: tx(d.record?.title), code: d.record?.code ?? '', edition: d.record?.edition ?? '', footer: tx(d.record?.footer) };
         return d;
     },
 
@@ -108,6 +108,9 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
             site_field: f.site_field ?? '',
             suggest: f.suggest ?? '',
             suggest_new: !!f.suggest_new,
+            unit: f.unit ?? '',
+            max: f.max ?? '',
+            flag_over: !!f.flag_over,
             options,
             items,
             when: f.when ? { field: f.when.field ?? '', in: f.when.in ?? null, not: f.when.not ?? null } : null,
@@ -280,6 +283,11 @@ export default ({ draft, rev, issues, published, urls, messages, openSubmissions
         if (type !== 'document') {
             f.prefixes = '';
             f.site_field = '';
+        }
+        if (type !== 'number') {
+            f.unit = '';
+            f.max = '';
+            f.flag_over = false;
         }
         if (type !== 'text') {
             f.large = false;

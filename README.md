@@ -1,7 +1,7 @@
 # in-spec-tor
 
-A mobile-first inspection tool for logistics teams. Employees fill in a checklist (the first form is
-the **vehicle / container loading inspection**) on their phone, reviewers check every submission, and
+A mobile-first inspection tool for logistics teams. Employees fill in a checklist (the demo pack has two forms: the
+**vehicle / container loading inspection** `Ε13-1` and the **goods receiving inspection** `Ε41-7`) on their phone, reviewers check every submission, and
 IT administrators control the platform. Sign-in is Microsoft Entra ID (Microsoft 365). Everything that
 is specific to a company lives in a **company pack**; this repository is generic.
 

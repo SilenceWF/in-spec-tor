@@ -121,11 +121,14 @@ name: { el: "Έλεγχος φόρτωσης", en: "Loading inspection" }
 description: { el: "…", en: "…" }    # optional, shown under the title
 numbering: "INS-{YYYY}-{####}"       # reference numbers; the counter restarts every year
 color: "#0F766E"                     # optional accent
+icon: truck                          # optional: Lucide icon of the form's tile on the home page
 title_field: vehicle                 # field shown as the record title in lists
 site_field: site                     # optional: choice/text field used for the site filter and dashboard
 document_field: document             # optional: text field with the document number, shown big beside the reference
 date_field: inspected_at             # optional: date or datetime field used as the inspection date
 record:                              # optional, printed on the PDF
+  code: "Ε13-1"                      # the controlled form's code: the PDF starts with "Ε13-1 | <title>"
+  edition: "1_ 03/12/2026"           # …and the line "Έκδοση: 1_ 03/12/2026" under it
   title: { el: "…", en: "…" }
   footer: { el: "…", en: "…" }
 steps:                               # one screen each on the phone
@@ -138,7 +141,7 @@ steps:                               # one screen each on the phone
 
 | Type | What the person sees |
 | --- | --- |
-| `text`, `textarea`, `number`, `date`, `datetime` | The usual inputs. A new `datetime` starts at the current date and time. |
+| `text`, `textarea`, `number`, `date`, `datetime` | The usual inputs. A new `datetime` starts at the current date and time. A `number` can carry a limit (`unit`, `max`, `flag_over`, below). |
 | `choice`, `multi` | One / several options from `options` (`- { value: warehouse, label: { el: "Αποθήκη", en: "Warehouse" } }`). Six or fewer show as buttons. |
 | `checklist` | A list of `items`, each answered **Yes / No / N/A** (ΝΑΙ / ΟΧΙ / Δ/Ε) with large touch buttons. Every item must be answered. |
 | `photos` | Camera or gallery photos, shrunk on the phone before upload. Inspectors can add photos but not remove them; administrators can. |
@@ -155,11 +158,25 @@ these values), `required_when_flagged: <checklist key>` (or `"*"` for any checkl
 * `large: true` (text): shown big, meant for the document number;
 * `carry: true` (text, choice, number, multi, checklist): copied into the next document of the same
   vehicle by **Add another document to this vehicle**;
+* `unit: "°C"`, `max: 6`, `flag_over: true` (number): a measurement with a limit. The limit is shown under
+  the field ("limit max 6 °C") and printed on the PDF. With `flag_over` a value **above** the limit turns red
+  and counts as a deviation, exactly like a **ΟΧΙ** in a checklist: the record is flagged, shows in the
+  "with deviations" filter and a field with `required_when_flagged: "*"` becomes mandatory. The field itself
+  stays optional unless `required: true` (for example when no dates are received);
 * `confirm_all: false` (checklist): by default a checklist starts with one question, *"is everything
   compliant?"* (**ΝΑΙ – all compliant** / **ΟΧΙ – something is not**). One tap records every item as
   ΝΑΙ; **ΟΧΙ** opens the items, preset to ΝΑΙ, for the exceptions. Set `false` to ask item by item;
 * checklist items may carry `n: 11`, the number printed on the paper form, so a section can hold
   items 1, 2 and 11 and another items 3 to 10.
+
+**Several forms.** Every `forms/*.yaml` of a pack is a form with its own `key`, `numbering` (so its own
+yearly counter), `record.code` / `record.edition` and home-page tile. The demo pack ships the loading inspection
+(`Ε13-1`, document prefixes ΤΔΑ / ΔΑΠ / ΠΔΣ) and the goods receiving inspection (`Ε41-7`, prefix ΠΠΡ, a
+`supplier` instead of a customer, a dates temperature limit and the 12 receiving checks, goods first and
+the vehicle second). The inspections list gets a tab per form (reviewers and administrators also get *All*), the
+Excel export follows the tab, and **New** asks which form when more than one is active. The edition printed
+on a PDF is the one of the form version the record was filled on, so publishing a new edition never rewrites
+older records.
 
 A checklist per section (for example *Vehicle & sealing* for the people who load, *Load & pallets* for the
 inspector) is simply two `checklist` fields in two steps; the demo form shows it. How each checklist

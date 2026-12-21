@@ -9,7 +9,7 @@
     {{-- The one thing most people come here to do. --}}
     @foreach ($forms as $form)
         <a href="{{ route('submissions.create', $form) }}" class="mt-5 flex items-center gap-4 rounded-3xl bg-brand p-5 text-on-brand shadow-sm transition active:scale-[0.99] sm:p-6">
-            <span class="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl bg-black/10">{!! icon_svg('clipboard-check', 'size-8') !!}</span>
+            <span class="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl bg-black/10">{!! icon_svg($form->definition()->icon(), 'size-8') !!}</span>
             <span class="min-w-0 flex-1">
                 <span class="block text-xl font-extrabold leading-tight">{{ $form->label() }}</span>
                 <span class="mt-0.5 block text-sm opacity-80">{{ loc($form->definition()->d['description'] ?? null) ?: __('ui.home.start') }}</span>

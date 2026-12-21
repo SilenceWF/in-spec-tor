@@ -12,9 +12,11 @@ return [
         'signature' => ':field: please sign in the box.',
         'checklist' => ':field: :missing item(s) still unanswered.',
     ],
+    'limit_max' => 'limit max :value',
     'schema' => [
         'key' => '\'key\' is required: lowercase letters, digits, \'-\' or \'_\' (max 40).',
         'name' => '\'name\' is required.',
+        'number_max' => 'Field \':field\': the limit (max) must be a number.',
         'numbering' => '\'numbering\' must contain {###} and only capitals, digits, \'-\', {YYYY}, e.g. INS-{YYYY}-{####}.',
         'duplicate_field' => 'field \':field\' appears twice.',
         'empty_step' => 'step :n: needs at least one field.',

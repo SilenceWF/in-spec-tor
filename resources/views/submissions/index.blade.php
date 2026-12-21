@@ -15,8 +15,27 @@
         </div>
     </div>
 
+    {{-- One tab per form (Loading | Receiving); reviewers and admins also get "All". Filters stay when switching. --}}
+    @if ($forms->count() > 1)
+        @php
+            $tabs = $forms->map(fn ($f) => ['key' => $f->key, 'label' => $f->label(), 'n' => $tabCounts[$f->id] ?? 0]);
+            if ($me->seesAllSubmissions()) {
+                $tabs->push(['key' => 'all', 'label' => __('ui.submission.all_forms'), 'n' => $tabCounts->sum()]);
+            }
+            $current = $selected?->key ?? 'all';
+        @endphp
+        <nav class="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label="{{ __('ui.submission.form') }}">
+            @foreach ($tabs as $t)
+                <a href="{{ route('submissions.index', ['form' => $t['key']] + request()->except('form', 'page')) }}" @class(['flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 font-bold', 'border-brand bg-brand text-on-brand' => $current === $t['key'], 'border-line bg-surface text-muted hover:text-ink' => $current !== $t['key']]) @if ($current === $t['key']) aria-current="page" @endif>
+                    {{ $t['label'] }}<span class="rounded-full bg-black/10 px-2 text-xs leading-5">{{ $t['n'] }}</span>
+                </a>
+            @endforeach
+        </nav>
+    @endif
+
     {{-- Filters: a sheet that opens on phones, always visible from tablets up. --}}
     <form method="GET" class="mt-4" x-data="{ open: {{ $active ? 'true' : 'false' }} }">
+        @if (request()->filled('form'))<input type="hidden" name="form" value="{{ request('form') }}">@endif
         <div class="flex gap-2">
             <label class="relative flex-1">
                 <span class="sr-only">{{ __('ui.submission.search') }}</span>
@@ -48,7 +67,7 @@
                 </div>
                 <div class="flex gap-2 sm:col-span-2">
                     <button class="btn-primary flex-1">{{ __('ui.submission.apply') }}</button>
-                    @if ($active)<a href="{{ route('submissions.index') }}" class="btn">{{ __('ui.submission.reset') }}</a>@endif
+                    @if ($active)<a href="{{ route('submissions.index', array_filter(['form' => request('form')])) }}" class="btn">{{ __('ui.submission.reset') }}</a>@endif
                 </div>
             </div>
         </div>

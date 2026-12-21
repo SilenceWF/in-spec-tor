@@ -130,6 +130,13 @@ return [
     'none_option' => '— none —',
     'color' => 'Colour',
     'record_title' => 'Title of the PDF record',
+    'record_code' => 'Form code',
+    'record_edition' => 'Edition',
+    'record_identity_hint' => 'Printed under the title of the PDF, e.g. “E13-1 | Title” and “Edition: 1_ 03/12/2026”. Leave empty if the form has none.',
+    'unit' => 'Unit',
+    'max' => 'Highest allowed value',
+    'flag_over' => 'Over the limit counts as a deviation',
+    'limit_hint' => 'Shown under the field as “limit max …”. With the deviation option, a value above it turns red, flags the record and makes the deviations text mandatory.',
     'record_footer' => 'Text at the bottom of the form and the PDF',
     'record_footer_hint' => 'For example the instructions in case of deviations.',
 

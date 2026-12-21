@@ -10,6 +10,17 @@
             <p class="hint">{{ __('builder.form_key_hint') }}</p>
         </div>
         @include('admin.forms.builder._tr', ['m' => 'd.record.title', 'label' => __('builder.record_title')])
+        <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+                <label class="label" for="b-code">{{ __('builder.record_code') }}</label>
+                <input id="b-code" x-model="d.record.code" class="field" maxlength="20" placeholder="Ε13-1" autocomplete="off">
+            </div>
+            <div>
+                <label class="label" for="b-edition">{{ __('builder.record_edition') }}</label>
+                <input id="b-edition" x-model="d.record.edition" class="field" maxlength="40" placeholder="1_ 03/12/2026" autocomplete="off">
+            </div>
+            <p class="hint sm:col-span-2 -mt-1">{{ __('builder.record_identity_hint') }}</p>
+        </div>
         @include('admin.forms.builder._tr', ['m' => 'd.record.footer', 'label' => __('builder.record_footer'), 'area' => true])
         <p class="hint -mt-3">{{ __('builder.record_footer_hint') }}</p>
     </div>

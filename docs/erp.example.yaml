@@ -19,6 +19,7 @@ query: |
 # option's value or label, in any language, ignoring case and Greek accents; no match leaves it empty.
 map:
   customer: customer
+  supplier: customer      # the receiving form (Ε41-7) asks for a supplier: the same account name
   carrier: carrier
   vehicle: vehicle
 
