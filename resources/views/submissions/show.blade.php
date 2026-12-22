@@ -18,7 +18,7 @@
         <div class="min-w-0">
             <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span class="font-mono text-sm font-bold text-muted">{{ $submission->reference }}</span>
-                @if ($def->recordCode())<span class="tag">{{ $def->recordCode() }}</span>@endif
+                @if ($code = $submission->formCode())<span class="tag">{{ $code }}</span>@endif
                 @if ($docNumber)<span class="text-line">|</span><span class="eyebrow">{{ loc($def->field($docKey)['label']) }}</span><span class="text-3xl font-extrabold tracking-wide sm:text-5xl">{{ $docNumber }}</span>@endif
             </p>
             <h1 class="mt-1 text-2xl sm:text-4xl">{{ $submission->title ?: $def->name() }}</h1>

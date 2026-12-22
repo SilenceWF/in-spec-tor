@@ -36,14 +36,14 @@
 
 <table class="top"><tr>
     <td>@if ($logo)<img src="{{ $logo }}" style="height: 11mm; float: left; margin-right: 4mm;">@endif<span class="muted">{{ setting('company.legal_name', setting('company.name')) }}</span></td>
-    <td style="text-align: right;"><strong style="font-size: 12pt;">{{ $submission->reference }}</strong><br>
+    <td style="text-align: right;">@if ($code = $submission->formCode())<strong style="font-size: 17pt; letter-spacing: 0.5pt;">{{ $code }}</strong><br>@endif<strong style="font-size: 12pt;">{{ $submission->reference }}</strong><br>
         @if (($docKey = $def->documentField()) && ! empty($answers[$docKey]))<span class="muted" style="font-size: 7pt;">{{ upper(loc($def->field($docKey)['label'])) }}</span><br><strong style="font-size: 20pt; letter-spacing: 0.5pt;">{{ $answers[$docKey] }}</strong><br>@endif
         <span class="muted">{{ __('ui.submission.statuses.'.$submission->status) }}@if ($submission->has_deviation) · {{ upper(__('ui.submission.deviation')) }}@endif</span></td>
 </tr></table>
 
 {{-- The controlled form's identity, as printed on the paper template: "E13-1 | Title" and "Edition: …". --}}
 <table class="ident"><tr><td>
-    <div class="title">@if ($def->recordCode()){{ $def->recordCode() }}&nbsp;&nbsp;|&nbsp;&nbsp;@endif{{ $def->recordTitle() }}</div>
+    <div class="title">@if ($code){{ $code }}&nbsp;&nbsp;|&nbsp;&nbsp;@endif{{ $def->recordTitle() }}</div>
     @if ($def->recordEdition())<div class="edition">{{ __('ui.submission.edition') }}: {{ $def->recordEdition() }}</div>@endif
 </td></tr></table>
 

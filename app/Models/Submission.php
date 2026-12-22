@@ -84,6 +84,15 @@ class Submission extends Model
         return $this->version->definition();
     }
 
+    /**
+     * The code of the controlled form ("Ε13-1"): the one of the version this record was filled on, or, when that
+     * version had none (the code was set later), the form's current one. Edition is never borrowed this way.
+     */
+    public function formCode(): string
+    {
+        return $this->definition()->recordCode() ?: ($this->form?->isPublished() ? $this->form->definition()->recordCode() : '');
+    }
+
     /** The document (παραστατικό) number typed on the form, if the form has one. */
     public function documentNumber(): ?string
     {

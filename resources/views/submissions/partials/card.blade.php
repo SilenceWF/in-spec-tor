@@ -5,7 +5,7 @@
             <p class="flex flex-wrap items-baseline gap-x-2.5">
                 <span class="font-mono text-xs font-bold text-muted">{{ $submission->reference }}</span>
                 @php($multi = request()->attributes->get('multiForms') ?? tap(\App\Models\Form::active()->count() > 1, fn ($v) => request()->attributes->set('multiForms', $v)))
-                @if ($multi && ($code = $submission->form?->definition()->recordCode()))<span class="tag !py-0 text-[11px]">{{ $code }}</span>@endif
+                @if ($multi && ($code = $submission->formCode()))<span class="tag !py-0 text-[11px]">{{ $code }}</span>@endif
                 @if ($doc = $submission->documentNumber())<span class="text-xl font-extrabold tracking-wide">{{ $doc }}</span>@endif
             </p>
             <p class="truncate text-base font-bold {{ $submission->documentNumber() ? 'text-muted' : 'text-lg font-extrabold' }}">{{ $submission->title ?: '—' }}</p>

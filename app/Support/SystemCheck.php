@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Form;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -70,6 +71,12 @@ class SystemCheck
             }
             if (config('portal.local_auth')) {
                 $rows[] = ['key' => 'local_auth', 'label' => __('admin.system.local_auth'), 'ok' => false, 'detail' => 'ENABLE_LOCAL_AUTH=false'];
+            }
+        }
+        // A form without code or edition prints a PDF without its controlled identity (Ε13-1 …).
+        foreach (Form::active()->get() as $form) {
+            if ($form->isPublished() && (! $form->definition()->recordCode() || ! $form->definition()->recordEdition())) {
+                $rows[] = ['key' => 'form_identity', 'label' => __('admin.system.form_identity', ['form' => $form->label()]), 'ok' => false, 'detail' => __('admin.system.form_identity_fix')];
             }
         }
         $rows[] = ['key' => 'php', 'label' => 'PHP '.PHP_VERSION, 'ok' => version_compare(PHP_VERSION, '8.3.0', '>='), 'detail' => ''];

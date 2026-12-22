@@ -109,6 +109,8 @@ return [
         'https_not_seen' => 'Το APP_URL είναι :url, αλλά αυτή η σελίδα δεν ήρθε μέσω HTTPS. Ελέγξτε το vhost του Apache (ή TRUSTED_PROXIES πίσω από reverse proxy).',
         'https_off' => 'Χωρίς HTTPS (:url). Σε δίκτυο εταιρείας χρησιμοποιήστε HTTPS με πιστοποιητικό από την εσωτερική CA (docs/HOSTING_WINDOWS.md).',
         'secure_cookie' => 'Cookies μόνο μέσω HTTPS',
+        'form_identity' => 'Δεν έχει οριστεί κωδικός / έκδοση στο «:form»',
+        'form_identity_fix' => 'Admin → Φόρμες → η φόρμα → builder → Γενικά: συμπληρώστε Κωδικό εντύπου και Έκδοση και πατήστε Δημοσίευση. Οι παλιές καταχωρίσεις δείχνουν τον κωδικό αλλά όχι έκδοση.',
         'demo_users' => 'Ενεργοί δοκιμαστικοί λογαριασμοί σε production',
         'demo_users_fix' => ':n ενεργοί δοκιμαστικοί λογαριασμοί. Εκτελέστε: php artisan users:disable-demo',
         'local_auth' => 'Η σύνδεση με κωδικό είναι ενεργή σε production',

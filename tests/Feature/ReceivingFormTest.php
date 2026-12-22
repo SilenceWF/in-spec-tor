@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Form;
 use App\Models\Submission;
+use App\Support\SystemCheck;
 use Illuminate\Support\Facades\View;
 use Tests\TestCase;
 
@@ -172,5 +173,60 @@ class ReceivingFormTest extends TestCase
         $reviewer = $this->person('reviewer');
         $this->actingAs($reviewer)->get('/inspections/new')->assertForbidden();
         $this->actingAs($reviewer)->post('/inspections/new/receiving-inspection', ['action' => 'submit', 'data' => $this->receiving()])->assertForbidden();
+    }
+
+    /** The PDF html of a record, as the controller hands it to the view. */
+    private function pdfHtml(Submission $s): string
+    {
+        $captured = null;
+        View::composer('pdf.inspection', function ($view) use (&$captured) {
+            $captured = $view->getData();
+        });
+        $this->actingAs($this->person('submitter'))->get("/inspections/{$s->reference}/pdf")->assertOk();
+
+        return view('pdf.inspection', $captured)->render();
+    }
+
+    public function test_a_record_filled_before_the_code_was_set_still_prints_the_code_but_no_edition(): void
+    {
+        // The form had no code or edition when this record was made…
+        $form = Form::where('key', 'loading-inspection')->firstOrFail();
+        $d = $form->definition()->d;
+        $with = $d['record'];
+        $d['record']['code'] = null;
+        $d['record']['edition'] = null;
+        $form->publish($d, 'builder');
+        $old = $this->submitted();
+        $this->assertSame('', $old->definition()->recordCode());
+
+        // …and the code was added afterwards.
+        $d['record'] = $with;
+        $form->refresh()->publish($d, 'builder');
+        $html = $this->pdfHtml($old);
+        $this->assertMatchesRegularExpression('/>\s*Ε13-1\s*<\/strong>/u', $html, 'the big code at the top right');
+        $this->assertStringContainsString('Ε13-1&nbsp;&nbsp;|&nbsp;&nbsp;Έντυπο Ελέγχου Φόρτωσης', $html);
+        $this->assertStringNotContainsString('Έκδοση:', $html);
+        $this->assertSame('Ε13-1', $old->fresh()->formCode());
+
+        // A record made on the new version prints both.
+        $new = $this->submitted();
+        $html = $this->pdfHtml($new);
+        $this->assertMatchesRegularExpression('/>\s*Ε13-1\s*<\/strong>/u', $html);
+        $this->assertStringContainsString('Έκδοση: 1_ 03/12/2026', $html);
+        // The list shows the code as well.
+        $this->actingAs($this->person('submitter'))->get('/inspections')->assertSee('Ε13-1');
+    }
+
+    public function test_the_system_check_warns_about_a_form_without_code_or_edition(): void
+    {
+        $identity = fn () => collect(app(SystemCheck::class)->report())->where('key', 'form_identity')->count();
+        $this->actingAs($this->person('admin'));
+        $this->assertSame(0, $identity());
+
+        $form = Form::where('key', 'receiving-inspection')->firstOrFail();
+        $d = $form->definition()->d;
+        $d['record']['edition'] = null;
+        $form->publish($d, 'builder');
+        $this->assertSame(1, $identity());
     }
 }
