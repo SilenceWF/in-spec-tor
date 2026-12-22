@@ -109,7 +109,7 @@ return [
         'https_not_seen' => 'APP_URL is :url, but this page did not arrive over HTTPS. Check the Apache vhost (or TRUSTED_PROXIES behind a reverse proxy).',
         'https_off' => 'No HTTPS (:url). On a company network use HTTPS with a certificate from your internal CA (docs/HOSTING_WINDOWS.md).',
         'secure_cookie' => 'Cookies over HTTPS only',
-        'form_identity' => 'No form code / edition on ':form'',
+        'form_identity' => 'No form code / edition on “:form”',
         'form_identity_fix' => 'Admin → Forms → open the form → builder → General: fill in Form code and Edition, then Publish. Records made before that show the code but no edition.',
         'demo_users' => 'Demo accounts are active in production',
         'demo_users_fix' => ':n active demo account(s). Run: php artisan users:disable-demo',
