@@ -230,6 +230,7 @@ return [
         'integrity_broken' => 'The chain breaks at entry #:id. Inform the security officer immediately.',
     ],
     'nav' => [
+        'finding_categories' => 'Finding types',
         'dashboard' => 'Overview',
         'users' => 'Users',
         'departments' => 'Departments',
@@ -275,5 +276,13 @@ return [
         'new' => 'New site',
         'none' => 'No sites yet. Add the first one below.',
         'code_hint' => 'Letters and digits only, up to 12. A site is never deleted (inspections keep it): switch it off instead.',
+    ],
+    'finding_categories' => [
+        'title' => 'Finding types',
+        'lead' => 'The categories an administrator chooses when recording a mistake on an inspection. They group the monthly statistics.',
+        'name' => 'Name',
+        'active' => 'Active',
+        'new' => 'New category',
+        'hint' => 'A category is never deleted (findings keep it): switch it off.',
     ],
 ];

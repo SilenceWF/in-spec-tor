@@ -6,6 +6,7 @@
         ['admin.sites.index', 'map-pin', 'sites', ['admin.sites.*']],
         ['admin.forms.index', 'clipboard-list', 'forms', ['admin.forms.*']],
         ['admin.suggestions.index', 'list-plus', 'suggestions', ['admin.suggestions.*']],
+        ['admin.finding-categories.index', 'flag', 'finding_categories', ['admin.finding-categories.*']],
         ['admin.audit', 'scroll-text', 'audit', ['admin.audit']],
         ['admin.settings', 'settings', 'settings', ['admin.settings']],
     ];

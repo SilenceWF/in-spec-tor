@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -30,7 +31,16 @@ class Table
         $sheet->setTitle(mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', ' ', $name), 0, 31));
         $sheet->fromArray($headers, null, 'A1');
         if ($rows) {
-            $sheet->fromArray(array_map('array_values', $rows), null, 'A2', true);
+            $rows = array_map('array_values', $rows);
+            $sheet->fromArray($rows, null, 'A2', true);
+            // Text people typed stays text: a value starting with "=" must never run as a formula in Excel.
+            foreach ($rows as $r => $row) {
+                foreach ($row as $c => $value) {
+                    if (is_string($value) && str_starts_with($value, '=')) {
+                        $sheet->setCellValueExplicit([$c + 1, $r + 2], $value, DataType::TYPE_STRING);
+                    }
+                }
+            }
         }
         $this->style($sheet, count($headers), count($rows), $late);
 

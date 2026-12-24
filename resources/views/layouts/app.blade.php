@@ -17,6 +17,9 @@
                 : ['submissions.create', [$firstForm], __('ui.nav.new'), ['submissions.create', 'submissions.store'], 'circle-plus'];
         }
         $tabs[] = ['submissions.index', [], $me->seesAllSubmissions() ? __('ui.nav.submissions') : __('ui.nav.mine'), ['submissions.index', 'submissions.show', 'submissions.edit', 'submissions.revision'], 'clipboard-list'];
+        if ($me->seesAllSubmissions()) {
+            $tabs[] = ['quality.index', [], __('ui.nav.quality'), ['quality.*'], 'chart-column'];
+        }
         if ($me->isAdmin()) {
             $tabs[] = ['admin.dashboard', [], __('ui.nav.admin'), ['admin.*'], 'settings'];
         }

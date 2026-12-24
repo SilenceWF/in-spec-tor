@@ -63,6 +63,7 @@
                 @endif
                 <div class="flex flex-col justify-end gap-2">
                     <label class="flex min-h-11 items-center gap-2.5 font-semibold"><input type="checkbox" name="deviation" value="1" @checked(! empty($filters['deviation'])) class="size-5 accent-[var(--brand)]">{{ __('ui.submission.only_deviations') }}</label>
+                    <label class="flex min-h-11 items-center gap-2.5 font-semibold"><input type="checkbox" name="finding" value="1" @checked(! empty($filters['finding'])) class="size-5 accent-[var(--brand)]">{{ __('ui.finding.only') }}</label>
                     @if ($me->isAdmin())<label class="flex min-h-11 items-center gap-2.5 font-semibold"><input type="checkbox" name="trashed" value="1" @checked(! empty($filters['trashed'])) class="size-5 accent-[var(--brand)]">{{ __('ui.submission.show_deleted') }}</label>@endif
                 </div>
                 <div class="flex gap-2 sm:col-span-2">

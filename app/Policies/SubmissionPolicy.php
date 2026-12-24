@@ -79,6 +79,12 @@ class SubmissionPolicy
         return $this->administer($user, $s);
     }
 
+    /** Record or void a mistake found afterwards: admins only, on a record that was submitted. */
+    public function addFinding(User $user, Submission $s): bool
+    {
+        return $this->administer($user, $s) && ! $s->isDraft() && ! $s->trashed();
+    }
+
     public function export(User $user, Submission $s): bool
     {
         return $this->view($user, $s);

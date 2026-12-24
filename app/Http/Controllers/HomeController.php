@@ -17,7 +17,7 @@ class HomeController extends Controller
         return view('home', [
             'forms' => $user->canCreateSubmissions() ? Form::active()->orderBy('id')->get() : collect(),
             'drafts' => $user->canCreateSubmissions() ? Submission::where('submitter_id', $user->id)->where('status', Submission::DRAFT)->latest('updated_at')->limit(5)->get() : collect(),
-            'recent' => (clone $base)->with('submitter')->latest('id')->limit(5)->get(),
+            'recent' => (clone $base)->with('submitter')->withCount(['findings as open_findings_count' => fn ($f) => $f->open()])->latest('id')->limit(5)->get(),
             'counts' => [
                 'total' => (clone $base)->count(),
                 'deviations' => (clone $base)->deviations()->count(),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\Table;
+use App\Models\FindingCategory;
 use App\Models\Form;
 use App\Models\Submission;
 use App\Models\User;
@@ -35,7 +36,7 @@ class SubmissionController extends Controller
             'submissions' => $query->paginate(20)->withQueryString(),
             'sites' => Submission::query()->visibleTo($user)->whereNotNull('site')->distinct()->orderBy('site')->pluck('site'),
             'submitters' => $user->seesAllSubmissions() ? User::whereIn('id', Submission::query()->visibleTo($user)->select('submitter_id'))->orderBy('name')->get(['id', 'name']) : collect(),
-            'filters' => $request->only(['q', 'status', 'deviation', 'site', 'submitter', 'from', 'to', 'trashed']),
+            'filters' => $request->only(['q', 'status', 'deviation', 'finding', 'site', 'submitter', 'from', 'to', 'trashed']),
         ]);
     }
 
@@ -95,7 +96,16 @@ class SubmissionController extends Controller
             $this->submissions->lockForReview($submission, $user);
         }
 
-        return view('submissions.show', $this->detail($submission->refresh(), (array) $submission->answers, null));
+        $submission->refresh();
+        // Voided findings are history: admins and reviewers see them, the inspector does not.
+        $findings = $submission->findings()->with(['category', 'createdBy', 'voidedBy'])
+            ->when(! $user->seesAllSubmissions(), fn ($q) => $q->open())->get();
+        $submission->setAttribute('open_findings_count', $findings->whereNull('voided_at')->count());
+
+        return view('submissions.show', $this->detail($submission, (array) $submission->answers, null) + [
+            'findings' => $findings,
+            'findingCategories' => $user->can('addFinding', $submission) ? FindingCategory::active()->ordered()->get() : collect(),
+        ]);
     }
 
     /** A past state of the submission, read-only. */
@@ -237,7 +247,11 @@ class SubmissionController extends Controller
 
     private function filtered(Request $request, User $user, bool $paginateOrder = true): Builder
     {
-        $q = Submission::query()->visibleTo($user)->with(['submitter', 'form']);
+        $q = Submission::query()->visibleTo($user)->with(['submitter', 'form'])
+            ->withCount(['findings as open_findings_count' => fn ($f) => $f->open()]);
+        if ($request->boolean('finding')) {
+            $q->whereHas('findings', fn ($f) => $f->open());
+        }
         if ($request->boolean('trashed') && $user->isAdmin()) {
             $q->onlyTrashed();
         }

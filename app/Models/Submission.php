@@ -78,6 +78,12 @@ class Submission extends Model
         return $this->hasMany(Attachment::class);
     }
 
+    /** Mistakes an admin recorded after the inspection, oldest first (voided ones included). */
+    public function findings(): HasMany
+    {
+        return $this->hasMany(Finding::class)->orderBy('id');
+    }
+
     /** The form definition this submission was filled in on (not the form's current one). */
     public function definition(): Definition
     {

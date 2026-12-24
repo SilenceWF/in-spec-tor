@@ -6,10 +6,12 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\ErpController;
+use App\Http\Controllers\FindingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LookupController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PwaController;
+use App\Http\Controllers\QualityController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SubmissionAdminController;
 use App\Http\Controllers\SubmissionController;
@@ -75,7 +77,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/inspections/{submission}/pdf', [SubmissionController::class, 'pdf'])->withTrashed()->name('submissions.pdf');
     Route::get('/attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
 
+    // Checker statistics: reviewers and admins read them.
+    Route::middleware('role:reviewer,admin')->group(function () {
+        Route::get('/quality', [QualityController::class, 'index'])->name('quality.index');
+        Route::get('/quality/export.xlsx', [QualityController::class, 'excel'])->name('quality.excel');
+    });
+
     Route::middleware('role:admin')->group(function () {
+        Route::post('/inspections/{submission}/findings', [FindingController::class, 'store'])->name('findings.store');
+        Route::post('/inspections/{submission}/findings/{finding}/void', [FindingController::class, 'void'])->name('findings.void');
         Route::post('/inspections/{submission}/lock', [SubmissionAdminController::class, 'lock'])->name('submissions.lock');
         Route::post('/inspections/{submission}/unlock', [SubmissionAdminController::class, 'unlock'])->name('submissions.unlock');
         Route::delete('/inspections/{submission}', [SubmissionAdminController::class, 'destroy'])->name('submissions.destroy');
@@ -117,6 +127,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/sites', [Admin\SiteController::class, 'index'])->name('sites.index');
         Route::post('/sites', [Admin\SiteController::class, 'store'])->name('sites.store');
         Route::put('/sites/{site}', [Admin\SiteController::class, 'update'])->name('sites.update');
+
+        Route::get('/finding-categories', [Admin\FindingCategoryController::class, 'index'])->name('finding-categories.index');
+        Route::post('/finding-categories', [Admin\FindingCategoryController::class, 'store'])->name('finding-categories.store');
+        Route::put('/finding-categories/{category}', [Admin\FindingCategoryController::class, 'update'])->name('finding-categories.update');
 
         Route::get('/departments', [Admin\DepartmentController::class, 'index'])->name('departments.index');
         Route::post('/departments', [Admin\DepartmentController::class, 'store'])->name('departments.store');

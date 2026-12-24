@@ -72,6 +72,10 @@
         </div>
     @endif
 
+    @if (! $revision)
+        @include('submissions.partials.findings')
+    @endif
+
     {{-- Meta --}}
     <dl class="card mt-5 grid gap-x-6 gap-y-3 !p-4 text-sm sm:grid-cols-2">
         <div><dt class="text-muted">{{ __('ui.submission.submitter') }}</dt><dd class="font-bold">{{ $submission->submitter?->name ?? '—' }}</dd></div>

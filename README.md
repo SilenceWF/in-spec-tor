@@ -16,6 +16,9 @@ Greek: [README.el.md](README.el.md) · Licence: [Apache-2.0](LICENSE)
 | Edit an inspection | their own, until a reviewer opens it or an administrator locks it | ✗ | ✓ |
 | Delete | ✗ | ✗ | ✓ (soft delete, restorable) |
 | Lock / unlock | ✗ | ✗ | ✓ |
+| Record / void a finding (a mistake found afterwards) | ✗ | ✗ | ✓ |
+| See findings | on their own inspections (not voided ones) | all | all |
+| Checker statistics (monthly, Excel) | ✗ | ✓ | ✓ |
 | Excel (list) and PDF (record) | PDF of their own | ✓ | ✓ |
 | Users, forms, departments, settings, Entra sync, audit log | ✗ | ✗ | ✓ |
 
@@ -28,6 +31,16 @@ Greek: [README.el.md](README.el.md) · Licence: [Apache-2.0](LICENSE)
   hash-chained audit log (`php artisan audit:verify`).
 - **A deviation** (any **No** answer) forces the deviations text, flags the inspection in lists,
   filters, the dashboard and exports, and is enforced on the server.
+
+## Findings and checker statistics
+
+When a mistake is found after an inspection (all was confirmed, but the item was wrong), an administrator
+opens the record and adds a **finding**: a category (managed in **Admin → Finding types**) and a comment.
+The inspection is not changed; it is locked, so it stays as the inspector signed it. A finding entered by
+mistake is voided with a reason, never deleted. **Statistics** shows, per inspector and month (by
+inspection date), how many inspections they made, in how many something was found, and the share without
+a finding, with Excel export. It counts only mistakes that were noticed and recorded. This is performance
+data about employees: tell them it is kept before you use it.
 
 ## Faster inspections
 
