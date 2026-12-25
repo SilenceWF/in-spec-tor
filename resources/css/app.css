@@ -298,7 +298,8 @@
     }
 }
 
-/* A sticky action bar at the bottom of a long form (above the tab bar on phones). */
+/* A sticky action bar at the bottom of a long form (above the tab bar on phones). On phones it is fixed there: a sticky one
+   floats in the middle of the screen while a step is short, and moves away under the thumb when an answer opens more of it. */
 @utility actionbar {
     @apply sticky z-30 -mx-4 mt-6 flex items-center gap-2 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border;
     bottom: calc(3.5rem + env(safe-area-inset-bottom));
@@ -306,6 +307,16 @@
 @media (min-width: 768px) {
     .actionbar {
         bottom: 0.75rem;
+    }
+}
+@media (max-width: 767.98px) {
+    .actionbar {
+        position: fixed;
+        inset-inline: 0;
+        margin: 0;
+    }
+    :has(> .actionbar) {
+        padding-bottom: 5.5rem;
     }
 }
 
